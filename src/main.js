@@ -733,10 +733,12 @@ function drawGorge() { // mist drifting in the gorge, vines over the edges, scor
 }
 function drawForeground() { // dark foliage close to the camera, for depth
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = 'rgba(12,16,14,.9)';
-  for (const side of [0, 1]) for (let i = 0; i < 9; i++) { // soft bush clumps in the bottom corners
+  const rim = mix('#2c4a2a', P.sky[3], 0.3), body = mix('#12201a', P.hills[2], 0.18);
+  for (const side of [0, 1]) for (let i = 8; i >= 0; i--) { // leafy clumps in the bottom corners, rim-lit by the sky
     const k = 1 - i / 9, bx = (side ? W - i * 34 : i * 34) - cam.x * cam.z * 0.04, r = (22 + hash(i + side * 20) * 30) * k + 6;
-    ctx.beginPath(); ctx.arc(bx + Math.sin(now * 0.9 + i) * 3, H + r * 0.25 - 46 * k * k, r, 0, 7); ctx.fill();
+    const x = bx + Math.sin(now * 0.9 + i) * 3, y = H + r * 0.25 - 46 * k * k;
+    ctx.fillStyle = rim; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+    ctx.fillStyle = body; ctx.beginPath(); ctx.arc(x + (side ? 2 : -2), y + 3.5, r, 0, 7); ctx.fill();
   }
 }
 function quip(side, lines) {
