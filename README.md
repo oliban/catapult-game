@@ -12,3 +12,8 @@ npm test         # headless physics and rules tests
 - **Duel** the computer (three difficulties) or a friend, after fortifying your castle.
 - **Workshop:** build anything, then knock it down.
 - Five projectiles, each with a mid-flight trick (click or Space while it flies).
+
+## Frozen playtest versions
+
+`node tools/release.mjs "what changed"` builds the current commit into `releases/vN` (never overwritten) and tags it `kingfall-vN`.
+`node tools/serve-releases.mjs` serves them at http://localhost:5200/vN/.
