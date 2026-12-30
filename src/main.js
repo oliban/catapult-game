@@ -28,7 +28,7 @@ try { save = JSON.parse(localStorage.getItem('gorgekings.save')) || save; } catc
 const persist = () => { try { localStorage.setItem('gorgekings.save', JSON.stringify(save)); } catch { /* private mode */ } };
 
 function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  dpr = Math.min(1.5, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight;
   canvas.width = W * dpr; canvas.height = H * dpr;
 }
 const toWorld = (sx, sy, c = cam) => ({ x: (sx - W / 2) / c.z + c.x, y: (H / 2 - sy) / c.z + c.y });
@@ -591,10 +591,18 @@ function drawSky() {
 
 const TORCH = [2.0, 13.75], CASTLE = 0.78;
 let fires = [], scorch = [], hitStop = 0, quipT = 0, blocks0 = {};
+const sprites = {};
+function glowSprite(col) { // soft round light, drawn once per colour and reused
+  if (sprites[col]) return sprites[col];
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  return (sprites[col] = c);
+}
 const WINDOWS = [[-0.4, 12], [-2.6, 8.5], [1.8, 8.5], [-12.4, 8.5], [11.6, 8.5], [-8, 3.5], [6.5, 3.5]];
 function drawLights() { // drawn after the ambient tint so they glow
   ctx.globalCompositeOperation = 'lighter';
-  const glow = (x, y, r, a, col = '255,180,80') => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
+  const glow = (x, y, r, a, col = '255,180,80') => { ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glowSprite(col), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; };
   if (P.lights) for (const s of [-1, 1]) {
     const cx = s * (gap / 2 + TOWN_W * 0.6) + (cam.x - s * (gap / 2 + TOWN_W * 0.6)) * 0.12;
     for (const [wx, wy] of WINDOWS) { ctx.fillStyle = 'rgba(255,200,110,.7)'; ctx.fillRect(cx + wx * CASTLE, wy * CASTLE, 0.8 * CASTLE, 1.8 * CASTLE); glow(cx + (wx + 0.4) * CASTLE, (wy + 0.9) * CASTLE, 2.6, 0.28); }
@@ -904,9 +912,13 @@ let last = performance.now(), acc = 0, frame = 0;
 function tick(t) {
   const dt = Math.min(0.05, (t - last) / 1000); last = t; frame++;
   requestAnimationFrame(tick);
+  const t0 = performance.now();
   if (!paused) update(dt);
+  const t1 = performance.now();
   render();
+  perf.u += t1 - t0; perf.r += performance.now() - t1; perf.n++;
 }
+const perf = { u: 0, r: 0, n: 0 }; // frame cost, for tuning: window.__game.perf
 function update(dt) {
   now += dt;
   if (slowT > 0) slowT -= dt;
@@ -1011,5 +1023,5 @@ music('menu');
 const q = new URLSearchParams(location.search); // test hooks
 if (q.get('level')) start({ ...LEVELS[+q.get('level') - 1], mode: 'campaign' });
 if (q.get('sky')) P = SKIES[q.get('sky')];
-window.__game = { get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
+window.__game = { perf, get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
 requestAnimationFrame(tick);
