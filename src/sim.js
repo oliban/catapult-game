@@ -30,7 +30,7 @@ export const KINDS = {
   rock:      { shape: 'poly', r: 0.26, pts: [0.26,0.02, 0.15,0.2, -0.08,0.24, -0.25,0.08, -0.22,-0.14, -0.02,-0.23, 0.2,-0.16], density: 80, friction: 0.8, rest: 0.05, tough: 2.5, into: ['pebble', 'pebble'], accel: 220, vmax: 18 },
   pebble:    { shape: 'poly', r: 0.14, pts: [0.13,0.01, 0.07,0.1, -0.04,0.12, -0.12,0.04, -0.11,-0.07, -0.01,-0.11, 0.1,-0.08], density: 80, friction: 0.8, rest: 0.05, tough: 0.6, crumble: 4, into: [], accel: 220, vmax: 18 },
   barrel:    { shape: 'ball', r: 0.45, density: 60, friction: 0.8, rest: 0.1, into: ['stave', 'stave', 'stave'], tough: 1.5, accel: 200, vmax: 16 },
-  keg:       { shape: 'ball', r: 0.42, density: 55, friction: 0.8, rest: 0.1, into: [], tough: 2, explode: true, accel: 200, vmax: 16 },
+  keg:       { shape: 'ball', r: 0.42, density: 27, friction: 0.8, rest: 0.1, into: [], tough: 2, explode: true, accel: 200, vmax: 16 },
   firepot:   { shape: 'ball', r: 0.34, density: 42, friction: 0.8, rest: 0.05, into: [], tough: 0.5, fire: true, accel: 200, vmax: 16 },
   crate:     { shape: 'box', hx: 0.5, hy: 0.35, density: 45, friction: 0.8, rest: 0.05, into: ['stave', 'stave'], tough: 2.2, accel: 200, vmax: 16 },
   wedge:     { shape: 'tri', hx: 0.7, hy: 0.4, density: 150, friction: 0.9, rest: 0.03, into: ['pebble', 'pebble', 'pebble'], tough: 20, accel: 140, vmax: 14 },
@@ -487,6 +487,7 @@ export class Sim {
   _drop(o) { for (const h of o.cols) this.byCollider.delete(h); this.world.removeRigidBody(o.body); }
 
   _hurt(o, dmg) {
+    if (this.over) return; // the battle is decided
     o.hp = Math.max(0, o.hp - dmg);
     o.hurtT = 0.35; o.lastHurt = this.time;
     this.events.push({ type: 'hurt', x: o.x, y: o.y, power: dmg, side: o.side });

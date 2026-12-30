@@ -321,7 +321,7 @@ function supply(dt) {
   ammoT -= dt;
   if (ammoT <= 0) { // the odd special shot arrives with the supplies
     ammoT = 22;
-    for (const s in ammo) { const n = ammo[s].n, t = ['triple', 'keg', 'fire'].sort((x, y) => n[x] - n[y])[0]; if (n[t] < 4) { n[t]++; if (+s === ME) ammoUi(); } }
+    for (const s in ammo) { const n = ammo[s].n, t = ['triple', 'keg', 'fire'].sort((x, y) => n[x] - n[y])[0]; if (n[t] < 4) { n[t]++; if (+s === ME) { ammoUi(); const L = sim.lever[ME]; if (L) float('+1 ' + { triple: 'Scatter', keg: 'Powder keg', fire: 'Fire pot' }[t], L.px, 3.2, '#ffe08a', 0.9); sfx('supply', { power: 0.5 }); } } }
   }
   if (G.kegs) {
     supplyT.keg -= dt;
@@ -386,7 +386,7 @@ function drawCastle(s) { // a distant keep, painted in the colours of the hills 
   ctx.beginPath(); ctx.arc(0, 2.2, 1.7, 0, Math.PI); ctx.fillRect(-1.7, 0, 3.4, 2.2); ctx.fill();
   const hz = ctx.createLinearGradient(0, 0, 0, 11); // ground haze swallows the foot of the walls
   const hc = P.sky[3].startsWith('#') ? [1, 3, 5].map((i) => parseInt(P.sky[3].slice(i, i + 2), 16)).join(',') : '255,255,255';
-  hz.addColorStop(0, `rgba(${hc},.6)`); hz.addColorStop(1, `rgba(${hc},0)`);
+  hz.addColorStop(0, `rgba(${hc},.78)`); hz.addColorStop(0.55, `rgba(${hc},.3)`); hz.addColorStop(1, `rgba(${hc},0)`);
   ctx.fillStyle = hz; ctx.fillRect(-14.5, 0, 29, 11);
   ctx.strokeStyle = shade; ctx.lineWidth = 0.15; ctx.beginPath(); ctx.moveTo(0, 17.9); ctx.lineTo(0, 23); ctx.stroke();
   ctx.fillStyle = mix(t.main, base, 0.25); ctx.beginPath();
@@ -630,7 +630,7 @@ function handleEvents() {
       burst(ev.x, ev.y, 12, wood ? 'wood' : 'stone', 5); fx('dust', ev.x, ev.y, 5);
       for (let i = 0; i < 3; i++) part('smoke', ev.x, ev.y, rnd(1, -1), rnd(1.5, 0.4), { g: -1, decay: 0.6, size: 0.4 });
       shake = Math.max(shake, 0.15); sfx(wood ? 'wood' : 'stone', { ...p, power: 0.6 });
-      if (phase === 'play' && G.mode !== 'sandbox' && ev.x * -ME > gap / 2 + 13 && now - (stats.callT || -9) > 1.5 && ['plank', 'longplank', 'block'].includes(ev.kind)) { stats.callT = now; stats.breaks = (stats.breaks || 0) + 1; float(ev.kind === 'block' ? ['Crack!', 'Wall breached!', 'Smash!'][stats.breaks % 3] : 'Roof down!', ev.x, ev.y + 1, '#ffffff', 0.9); }
+      if (phase === 'play' && G.mode !== 'sandbox' && ev.x * -ME > gap / 2 + 13 && now - (stats.callT || -9) > 1.5 && ['plank', 'longplank', 'block'].includes(ev.kind)) { stats.callT = now; stats.breaks = (stats.breaks || 0) + 1; float(ev.kind === 'block' ? ['Crack!', 'Wall breached!', 'Smash!'][stats.breaks % 3] : 'Roof down!', ev.x, ev.y + 2.6, '#ffffff', 0.9); }
     } else if (ev.type === 'splash') { burst(ev.x, ev.y, 14, 'water', 7); sfx('splash', p); if (Math.random() < 0.3) quip(Math.random() < 0.5 ? 1 : -1, ['Splash!', 'Fish food.', 'Into the drink!', 'Missed!']); }
     else if (ev.type === 'boom') { fx('boom', ev.x, ev.y); fires.push({ x: ev.x, y: Math.max(0.1, ev.y - 0.4), t: 7 }); stirFolk('panic', 0, ev.x); if (ev.y < 3 && Math.abs(ev.x) > gap / 2) scorch.push({ x: ev.x, r: 2.6 }); quip(Math.sign(ev.x) || 1, ['My roof!', 'Fire! FIRE!', 'Who lit that?!', 'Not the powder!']); shake = 0.9; flash = Math.max(flash, 0.35); sfx('boom', { ...p, power: 1 }); }
     else if (ev.type === 'poof') fx('poof', ev.x, ev.y);
@@ -667,7 +667,7 @@ function handleEvents() {
       for (let i = 0; i < 3; i++) part('crown', ev.x, ev.y + 0.7, rnd(2, -2), rnd(9, 6), { decay: 0.25, size: 0.3, g: 15 });
       if (G.mode === 'sandbox') { banner(`The ${TEAM[ev.side].name} king has fallen!`, 2500); continue; }
       if (phase === 'play' || G.mode === 'attract') {
-        winner = -ev.side; endT = 2.4; slowT = 1.3; shot = null;
+        winner = -ev.side; endT = 2.4; slowT = 1.3; shot = null; sim.over = true;
         if (G.mode === 'attract') { attractT = 5; continue; }
         phase = 'ending'; endDrag(); tut = -1; hintTimer = 0; $('hint').classList.remove('on'); $('tools').classList.add('hide');
         banner(winner === ME ? 'The red king has fallen!' : 'Your king has fallen!', 3000);
@@ -732,7 +732,7 @@ function drawSky() {
   });
 }
 
-const TORCH = [2.0, 13.75], CASTLE = 0.78;
+const TORCH = [2.0, 13.75], CASTLE = 0.56;
 let fires = [], scorch = [], hitStop = 0, quipT = 0, blocks0 = {};
 let rec = [], scene = null, replayI = 0, replayHit = -1; // the last few seconds, kept for the replay of the deciding blow
 const sprites = {};
