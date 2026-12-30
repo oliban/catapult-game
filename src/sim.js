@@ -1,5 +1,5 @@
 // THROWAWAY SPIKE: physics world for the catapult game. No DOM in this file.
-import RAPIER from './node_modules/@dimforge/rapier2d-compat/dist/rapier.mjs';
+import RAPIER from '../node_modules/@dimforge/rapier2d-compat/dist/rapier.mjs';
 
 export const DT = 1 / 120;
 export const IMPACT_SCALE = 6; // multiplies the damage every impact does to parts

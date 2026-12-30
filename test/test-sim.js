@@ -1,5 +1,5 @@
 // Headless check: does the town stand still, and does the ready-made lever throw?
-import { initPhysics, Sim } from './sim.js';
+import { initPhysics, Sim } from '../src/sim.js';
 await initPhysics();
 
 function settle(sim, secs) { for (let i = 0; i < secs * 120; i++) sim.step(); }
