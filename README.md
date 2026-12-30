@@ -18,6 +18,11 @@ No build step: plain ES modules, Canvas 2D, Rapier 2D physics, synthesized Web A
 - Lift a boulder above the short end of the arm (nearest the gorge) and let go. The dotted arc shows where the shot
   will land before you drop: higher drop, longer shot; closer to the pivot, longer still.
 - Your squire reloads the cradle with rocks. Put a powder keg, a half block or a second rock in yourself for variety.
+- Keys 1-4 pick the shot: stone, scatter (three stones), powder keg or fire pot. Fire burns timber, kings and powder.
+- Click or press Space while your shot is in the air to slam it straight down; a flying keg goes off instead.
+- A landing shot smashes the masonry around it and shakes the king; no single volley takes more than 60 off a king.
+- Shoot the supply balloon over the gorge for special shots, health or a rain of stones.
+- The 20-level campaign adds wind, a rock spire in the gorge, fog and nine kinds of fort. Wins pay gold for the armoury.
 - A red ring warns where the enemy's shot will land. Broken walls are resupplied with blocks: rebuild between shots.
 - Scroll zooms, drag the sky to pan, F fits the view, P pauses, M mutes, N switches the music off, Q/E rotate.
 
@@ -32,4 +37,5 @@ mouse (14-second turns), sandbox.
 - `src/main.js` game flow, input, camera, effects and drawing
 - `src/audio.js` synthesized sound effects and music
 - `src/levels.js` campaign, AI skill levels, sky palettes
+- `tools/smoke.mjs`, `tools/burst.mjs`, `tools/ammo.mjs` headless play checks (all levels, one aimed shot, every shot type)
 - `tools/release.sh` freezes the current commit as a playtest build at `http://localhost:5392/vN/`
