@@ -1097,7 +1097,7 @@ function update(dt) {
 
   if (phase === 'play' && G.mode !== 'sandbox') stats.t += dt * ts;
   if (phase === 'play' && G.mode === 'versus' && (turnT -= dt) <= 0) { // pass the mouse
-    endDrag(); ME = -ME; turnT = TURN; hover = null;
+    endDrag(); ME = -ME; turnT = TURN; hover = null; ammoUi();
     banner(`<span style="color:${ME < 0 ? '#9cc0ff' : '#ff9d94'}">${ME < 0 ? 'Blue' : 'Red'}'s turn</span>`, 900); sfx('horn', { power: 0.3, rate: ME < 0 ? 1 : 1.2 });
   }
   if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Pick your shot with <b>1-4</b>. Lift a boulder high over the short end of the arm and let go. <b>Click while the shot flies</b> to slam it down.', 9); }
