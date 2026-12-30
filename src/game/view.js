@@ -9,6 +9,7 @@ import { clamp, rnd, TAU, makeCanvas, drawBlob } from '../render/util.js';
 import { GRAVITY, DT, GORGE_DEPTH, AMMO } from '../sim/defs.js';
 import { sfx } from '../audio/index.js';
 import { PLAYER, FOE, RELOAD } from './match.js';
+import { Tape } from './replay.js';
 
 export class View {
   constructor(canvas) {
@@ -52,6 +53,8 @@ export class View {
     this.aim = null;
     this.lastPull = { '-1': null, 1: null };
     this.ghost = null;
+    this.tape = new Tape();
+    this.playback = null;
     this.frameOverview();
     this.cam.snap();
   }
@@ -183,10 +186,68 @@ export class View {
 
   timeScale() { return this.slow > 0 ? 0.25 : 1; }
 
+  // ---------- instant replay ----------
+  startReplay() {
+    const play = this.quiet ? null : this.tape.start();
+    if (!play) return false;
+    this.playback = { ...play, frame: this.tape.frames[play.i] };
+    this.fx.clear();
+    this.waves = [];
+    this.slow = 0;
+    this.hold = null;
+    return true;
+  }
+
+  stopReplay() {
+    if (!this.playback) return;
+    this.playback = null;
+    this.fx.clear();
+  }
+
+  updateReplay(dt) {
+    const p = this.playback, step = this.tape.advance(p, dt);
+    if (!step) { this.stopReplay(); this.onReplayEnd?.(); return; }
+    p.frame = step.frame;
+    for (const e of step.events) {
+      if (e.type === 'break') { this.fx.debris(e.x, e.y, e.mat, e.w, e.h, e.angle); this.play(e.mat === 'powder' ? 'wood' : e.mat); }
+      if (e.type === 'explosion' || e.type === 'firebomb') {
+        this.fx.explosion(e.x, e.y, e.r, e.type === 'firebomb');
+        this.waves.push({ x: e.x, y: e.y, r: 0, a: clamp(e.r / 5, 0.25, 1) });
+        this.play('explosion', e.r);
+      }
+      if (e.type === 'splash') this.fx.splash(e.x, e.y);
+      if (e.type === 'ability') this.fx.rings.push({ x: e.x, y: e.y, r: 0.2, max: 2.6, life: 1 });
+    }
+    for (const [o, x, y] of p.frame.objects) if (o.type === 'shot') this.fx.track({ ...o, x, y });
+    for (const wv of this.waves) { wv.r += dt * 0.35; wv.a -= dt * 0.7; }
+    this.waves = this.waves.filter((wv) => wv.a > 0);
+    this.fx.update(dt * 0.42);
+    const cam = this.cam, z = clamp(cam.W / 30, this.base.z, 40);
+    cam.t.z = z; cam.t.x = p.spot.x; cam.t.y = Math.max(p.spot.y, this.match.world.ground(Math.sign(p.spot.x) || 1) + 2) + (cam.H * 0.08) / z;
+    cam.update(dt, 3.5, this.fx.shake);
+  }
+
+  // draw the past by lending the world its old positions for one frame
+  draw(dt) {
+    if (!this.playback) return this.render(dt);
+    const w = this.match.world, live = w.objects;
+    const keep = [];
+    w.objects = this.playback.frame.objects.map(([o, x, y, angle, dmg, burn]) => {
+      keep.push([o, o.x, o.y, o.angle, o.dmg, o.burn, o.gone]);
+      Object.assign(o, { x, y, angle, dmg, burn, gone: false });
+      return o;
+    });
+    this.render(dt);
+    for (const [o, x, y, angle, dmg, burn, gone] of keep) Object.assign(o, { x, y, angle, dmg, burn, gone });
+    w.objects = live;
+  }
+
   update(dt) {
     this.now += dt;
     const m = this.match, w = m.world;
     this.slow = Math.max(0, this.slow - dt);
+    if (this.playback) return this.updateReplay(dt);
+    if (!this.quiet && m.phase !== 'build') this.tape.record(w, w.events);
     this.handleEvents();
     for (const s of w.shots()) {
       this.fx.track(s);
@@ -217,7 +278,7 @@ export class View {
   }
 
   // ---------- drawing ----------
-  draw(dt) {
+  render(dt) {
     const { ctx, gctx, cam, dpr, theme, now, fx } = this;
     const m = this.match, w = m.world, W = cam.W, H = cam.H;
     gctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -308,11 +369,18 @@ export class View {
     fx.drawTexts(ctx, cam);
     this.drawShotPointer();
     // letterbox for the fall of a king
-    this.bars = (this.bars || 0) + ((this.slow > 0 || this.hold ? 1 : 0) - (this.bars || 0)) * Math.min(1, dt * 7);
+    this.bars = (this.bars || 0) + ((this.slow > 0 || this.hold || this.playback ? 1 : 0) - (this.bars || 0)) * Math.min(1, dt * 7);
     if (this.bars > 0.01 && !this.quiet) {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, H * 0.085 * this.bars);
       ctx.fillRect(0, H - H * 0.085 * this.bars, W, H * 0.085 * this.bars + 1);
+    }
+    if (this.playback) {
+      ctx.textAlign = 'center'; ctx.fillStyle = '#ffe29a';
+      ctx.font = '900 22px Cinzel, Georgia, serif';
+      ctx.fillText('●  THE DECIDING BLOW', W / 2, H * 0.06);
+      ctx.font = '700 13px Cinzel, Georgia, serif'; ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.fillText('click to skip', W / 2, H - H * 0.03);
     }
     this.drawPull();
     this.drawTutorial();

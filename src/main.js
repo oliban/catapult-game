@@ -53,6 +53,7 @@ function newMatch(cfg, theme, opts) {
   match = new Match(cfg);
   build = null;
   view.ghost = null;
+  hud.hidden = mode === 'menu';
   canvas.classList.remove('build');
   view.levelIndex = null;
   view.attach(match, theme, opts);
@@ -425,6 +426,14 @@ function endScreen() {
     el('div', { class: 'row' }, button('Main menu', mainMenu, 'ghost'), button('Rematch', () => setup(), 'big')));
 }
 
+view.onReplayEnd = () => { hud.hidden = false; endScreen(); };
+const skipReplay = () => {
+  if (!view.playback) return false;
+  view.stopReplay();
+  view.onReplayEnd();
+  return true;
+};
+
 view.onKingDown = (side) => {
   if (mode === 'menu') return;
   banner(`The ${TEAM[side].name} King has fallen!`);
@@ -455,6 +464,7 @@ function shoot() {
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
+  if (skipReplay()) return;
   if (mode === 'menu' || (finger !== null && finger !== e.pointerId)) return;
   finger = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
@@ -524,6 +534,7 @@ addEventListener('keydown', (e) => {
   if (k === 'm' || k === 'M') { toggleMute(); return; }
   if (k === 'n' || k === 'N') { toggleMusic(); return; }
   if (mode === 'menu') return;
+  if (view.playback) { if (k === 'Escape' || k === ' ' || k === 'Enter') { e.preventDefault(); skipReplay(); } return; }
   if (k === 'Escape') { if (drag) cancelAim(); else if (paused) resume(); else if (!ended) pauseMenu(); return; }
   if (build) {
     if (k === 'r' || k === 'R') build.rotated = !build.rotated;
@@ -573,7 +584,11 @@ function advance(dt) {
       if (mode === 'versus') banner(`${TEAM[match.turn].name}'s turn`);
     }
     if (match.phase === 'over' && !ended) { ended = true; endDelay = 2.6; cancelAim(); }
-    if (ended && endDelay > 0 && (endDelay -= dt) <= 0) endScreen();
+    if (ended && endDelay > 0 && (endDelay -= dt) <= 0) {
+      // show the blow again first, then the verdict
+      if (view.startReplay()) { hud.hidden = true; document.getElementById('banner')?.remove(); }
+      else endScreen();
+    }
   }
   updateHud(dt);
 }

@@ -19,3 +19,5 @@ npm test         # headless physics and rules tests
 
 `node tools/release.mjs "what changed"` builds the current commit into `releases/vN` (never overwritten) and tags it `kingfall-vN`.
 `node tools/serve-releases.mjs` serves them at http://localhost:5200/vN/.
+
+When a king falls, the deciding blow is replayed in slow motion before the verdict (click, Space or Esc to skip).
