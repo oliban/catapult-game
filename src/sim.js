@@ -2,7 +2,10 @@
 import RAPIER from '../node_modules/@dimforge/rapier2d-compat/dist/rapier.mjs';
 
 export const DT = 1 / 120;
-export const SHOCK_R = 3.3; // a shot landing within this distance of the enemy king hurts him
+export const SHOT_POWER = 3; // a thrown shot hits this many times harder than its weight alone
+export const FIRE_R = 2.4;
+export const SMASH_R = 2.2; // a landing shot breaks masonry within this distance
+export const SHOCK_R = 4.2; // a shot landing within this distance of the enemy king hurts him
 export const IMPACT_SCALE = 10; // multiplies the damage every impact does to parts
 export const KING_DMG_PER_KJ = 28;
 export const GROUND_SOFT = 0.3; // share of a fall's energy that hurts the falling part (soft ground takes the rest)
@@ -21,18 +24,19 @@ export const KINDS = {
   longplank: { shape: 'box', lips: true, hx: 2.2, hy: 0.11, density: 22, friction: 0.75, rest: 0.08, into: ['plank', 'stub'], tough: 240, accel: 220, vmax: 18 },
   stub:      { shape: 'box', hx: 0.72, hy: 0.1, density: 40, friction: 0.75, rest: 0.08, tough: 1.5, into: [], accel: 220, vmax: 18 },
   stave:     { shape: 'box', hx: 0.4, hy: 0.06, density: 40, friction: 0.75, rest: 0.08, tough: 0.8, crumble: 4, into: [], accel: 220, vmax: 18 },
-  block:     { shape: 'box', hx: 0.5, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, into: ['halfblock', 'halfblock'], tough: 7, accel: 140, vmax: 14 },
-  halfblock: { shape: 'box', hx: 0.24, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, tough: 8, into: ['pebble', 'pebble'], accel: 180, vmax: 16 },
+  block:     { shape: 'box', hx: 0.5, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, into: ['halfblock', 'halfblock'], tough: 5, accel: 140, vmax: 14 },
+  halfblock: { shape: 'box', hx: 0.24, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, tough: 5, into: ['pebble', 'pebble'], accel: 180, vmax: 16 },
   boulder:   { shape: 'ball', r: 0.55, density: 110, friction: 0.8, rest: 0.03, into: ['rock', 'rock', 'rock'], tough: 1600, accel: 100, vmax: 11 },
   rock:      { shape: 'poly', r: 0.26, pts: [0.26,0.02, 0.15,0.2, -0.08,0.24, -0.25,0.08, -0.22,-0.14, -0.02,-0.23, 0.2,-0.16], density: 80, friction: 0.8, rest: 0.05, tough: 2.5, into: ['pebble', 'pebble'], accel: 220, vmax: 18 },
   pebble:    { shape: 'poly', r: 0.14, pts: [0.13,0.01, 0.07,0.1, -0.04,0.12, -0.12,0.04, -0.11,-0.07, -0.01,-0.11, 0.1,-0.08], density: 80, friction: 0.8, rest: 0.05, tough: 0.6, crumble: 4, into: [], accel: 220, vmax: 18 },
   barrel:    { shape: 'ball', r: 0.45, density: 60, friction: 0.8, rest: 0.1, into: ['stave', 'stave', 'stave'], tough: 1.5, accel: 200, vmax: 16 },
   keg:       { shape: 'ball', r: 0.42, density: 55, friction: 0.8, rest: 0.1, into: [], tough: 2, explode: true, accel: 200, vmax: 16 },
+  firepot:   { shape: 'ball', r: 0.34, density: 42, friction: 0.8, rest: 0.05, into: [], tough: 0.5, fire: true, accel: 200, vmax: 16 },
   wedge:     { shape: 'tri', hx: 0.7, hy: 0.4, density: 150, friction: 0.9, rest: 0.03, into: ['pebble', 'pebble', 'pebble'], tough: 20, accel: 140, vmax: 14 },
   king:      { shape: 'box', hx: 0.4, hy: 0.75, density: 50, friction: 0.8, rest: 0.02, accel: 80, vmax: 7 },
 };
 
-export const AMMO = ['rock', 'halfblock', 'keg', 'barrel', 'block', 'pebble', 'stub', 'plank', 'stave'];
+export const AMMO = ['rock', 'halfblock', 'keg', 'firepot', 'barrel', 'block', 'pebble', 'stub', 'plank', 'stave'];
 export const BLAST_R = 4.6;
 export const FORT_D = 15.2; // distance from the gorge edge to the front wall of the king's house
 export const PIVOT_D = 5, PIVOT_H = 1.1, ARM_OFF = 0.5, CUP_W = 1.15; // trestle: distance from the gorge, hinge height, hinge offset from the arm's centre
@@ -51,6 +55,7 @@ export class Sim {
     this.eq = new RAPIER.EventQueue(true);
     this.byCollider = new Map();
     this.lastHit = new Map();
+    this.burns = [];
     this.events = []; // {type:'impact'|'break'|'splash'|'hurt', x, y, power, kind}
     this.nextId = 1;
     this.time = 0;
@@ -363,9 +368,23 @@ export class Sim {
       if (this.time - (this.lastHit.get(key) ?? -9) < 0.3) return;
       this.lastHit.set(key, this.time);
       const mu = a && b ? (a.mass * b.mass) / (a.mass + b.mass) : (a || b).mass;
-      const E = ((0.5 * mu * vn * vn) / 1000) * (a && b ? 1 : GROUND_SOFT);
+      const E = ((0.5 * mu * vn * vn) / 1000) * (a && b ? 1 : GROUND_SOFT) * ((a && a.shot) || (b && b.shot) ? SHOT_POWER : 1);
       for (const o of [a, b]) if (o && o !== rider) o.hitE = Math.max(o.hitE || 0, E);
     });
+    this.burnT = (this.burnT || 0) + DT;
+    if (this.burnT >= 0.25) { // fires eat wood, cook kings and light powder
+      this.burnT = 0;
+      for (const f of this.burns) {
+        f.t -= 0.25;
+        for (const o of this.objects) {
+          if (o.gone || o.pinned || Math.hypot(o.x - f.x, o.y - f.y) > FIRE_R) continue;
+          if (o.kind === 'king') { if (!o.dead && o.cooked !== this.time) { o.cooked = this.time; this._hurt(o, 1.3); } }
+          else if (o.k.explode) o.dmg += 0.7;
+          else if (['plank', 'longplank', 'stub', 'stave', 'barrel'].includes(o.kind)) o.dmg += o.k.tough * 0.09;
+        }
+      }
+      this.burns = this.burns.filter((f) => f.t > 0);
+    }
     for (const o of this.objects) {
       const b = o.body, p = b.translation(), v = b.linvel();
       o.x = p.x; o.y = p.y; o.angle = b.rotation(); o.vx = v.x; o.vy = v.y;
@@ -383,18 +402,28 @@ export class Sim {
       if (dv > 2.5) this.events.push({ type: 'impact', x: o.x, y: o.y, power: dv, kind: o.kind, mass: o.mass, obj: o });
       if (o.shot && dv > 5 && Math.sign(o.x) !== o.from) { // a shot landing close shakes the king even through his walls
         o.shot = false;
+        for (const q of this.objects) { // the blow smashes what it lands on and cracks what stands next to it
+          if (q === o || q.gone || q.pinned || !q.k.tough || q.kind === 'boulder') continue;
+          const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy), f = 1 - d / SMASH_R;
+          if (f <= 0) continue;
+          q.dmg += q.k.tough * f * 2.4;
+          const kick = f * 5 * (40 / (40 + q.mass));
+          q.body.applyImpulse({ x: ((dx / (d || 1)) * 0.7 + Math.sign(v.x || -o.from) * 0.5) * kick * q.mass, y: (dy / (d || 1) + 0.5) * kick * q.mass }, true);
+        }
+        this.events.push({ type: 'smash', x: o.x, y: o.y });
         const k = this.kings[-o.from];
         if (k && !k.dead && !k.gone) {
           const f = Math.min(1, 1.25 * (1 - Math.hypot(k.x - o.x, k.y - o.y) / SHOCK_R));
-          if (f > 0.08) this._hurt(k, f * Math.min(38, 21 + (0.5 * o.mass * dv * dv) / 1000 * 6));
+          if (f > 0.08) this._hurt(k, f * Math.min(48, 30 + (0.5 * o.mass * dv * dv) / 1000 * 6));
         }
       }
+      if (!o.flying) o.shot = false;
       let E = o.hitE || 0;
       if (dv > 3 && !o.onArm && (o.touchedPart || o.touchedGround)) E = Math.max(E, ((0.5 * o.mass * dv * dv) / 1000) * JOLT * (o.touchedPart ? 1 : GROUND_SOFT));
       o.hitE = 0; o.touchedPart = o.touchedGround = o.onArm = false;
       if (E >= 0.15 && !safe(o)) {
         if (o.k.tough && !o.pinned) o.dmg += E * IMPACT_SCALE; // the hinged catapult arm never wears out
-        if (o.kind === 'king' && !o.dead) this._hurt(o, E * KING_DMG_PER_KJ);
+        if (o.kind === 'king' && !o.dead) this._hurt(o, Math.min(45, E * KING_DMG_PER_KJ)); // no single blow kills outright
       }
       if (o.k.crumble && this.time - o.born > o.k.crumble && !this.held(o)) o.dmg = o.k.tough; // small debris turns to dust so it can't pile up as a shield
       if (o.k.tough && o.dmg >= o.k.tough) broken.push(o);
@@ -404,6 +433,35 @@ export class Sim {
       for (const o of this.objects) if (o.gone) this._drop(o);
       this.objects = this.objects.filter((o) => !o.gone);
     }
+  }
+
+  // The trick a gunner can play while a shot is in the air: stones slam straight down, kegs go off.
+  trick(side) {
+    let n = 0;
+    for (const o of this.objects) {
+      if (o.gone || !o.shot || o.from !== side || o.tricked || o.y < 1.5 || (Math.sign(o.x) === side && Math.abs(o.x) > this.gap / 2 + 1.5)) continue; // not over your own town
+      o.tricked = true; n++;
+      if (o.k.explode) { this._break(o); continue; }
+      const v = o.body.linvel();
+      o.body.setLinvel({ x: v.x * 0.35, y: Math.min(v.y, 0) - 24 }, true);
+      this.events.push({ type: 'slam', x: o.x, y: o.y, obj: o });
+    }
+    if (n) this.objects = this.objects.filter((o) => { if (o.gone && !o.dropped) { o.dropped = true; this._drop(o); } return !o.gone; });
+    return n;
+  }
+  remove(o) { if (o.gone) return; o.gone = true; o.dropped = true; this._drop(o); this.objects = this.objects.filter((x) => x !== o); }
+  split(o) { // a scatter shot: two more stones fly alongside the first
+    const v = o.body.linvel(), sp = Math.hypot(v.x, v.y) || 1;
+    for (const k of [-1, 1]) {
+      const p = this.spawn('rock', o.x + (k * 0.62 * v.x) / sp, o.y + (k * 0.62 * v.y) / sp);
+      p.body.setLinvel({ x: v.x * (1 + k * 0.05), y: v.y * (1 + k * 0.03) }, true);
+      p.flying = p.shot = true; p.from = o.from;
+    }
+  }
+  swap(o, kind) { // change what lies in the cradle
+    const n = this.spawn(kind, o.x, o.y + (KINDS[kind].r || 0.3) - (o.k.r || 0.26) + 0.02, 0, 0);
+    o.gone = true; o.dropped = true; this._drop(o); this.objects = this.objects.filter((x) => x !== o);
+    return n;
   }
 
   _drop(o) { for (const h of o.cols) this.byCollider.delete(h); this.world.removeRigidBody(o.body); }
@@ -433,6 +491,7 @@ export class Sim {
     if (o.gone) return;
     o.gone = true;
     if (o.k.explode) this._explode(o);
+    if (o.k.fire) { this.burns.push({ x: o.x, y: Math.max(0.2, o.y), t: 7 }); if (o.y > 2.4) this.burns.push({ x: o.x, y: Math.max(0.2, o.y - 2.2), t: 7 }); this.events.push({ type: 'fire', x: o.x, y: Math.max(0.2, o.y) }); }
     const v = o.body.linvel(), w = o.body.angvel(), n = o.k.into.length;
     const c = Math.cos(o.angle), s = Math.sin(o.angle);
     const span = o.k.shape === 'box' ? o.k.hx : (o.k.r || o.k.hx) * 0.6;

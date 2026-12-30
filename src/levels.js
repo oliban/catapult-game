@@ -20,9 +20,9 @@ export const LEVELS = [
 
 // sigma: aiming error in metres. think: pause between actions in seconds.
 export const AI_LEVELS = {
-  easy: { name: 'Squire', sigma: 9, think: 3.2 },
-  medium: { name: 'Knight', sigma: 4, think: 1.6 },
-  hard: { name: 'Warlord', sigma: 2, think: 0.8 },
+  easy: { name: 'Squire', sigma: 9, think: 4.2 },
+  medium: { name: 'Knight', sigma: 5.5, think: 2.6 },
+  hard: { name: 'Warlord', sigma: 3, think: 1.5 },
 };
 
 // sky: gradient stops top to bottom. amb: colour multiplied over the world. hills: far to near.

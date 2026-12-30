@@ -44,7 +44,7 @@ function start(cfg) {
   if (aimGhost) aimGhost.cancel();
   aimGhost = null; aim = null;
   G = cfg; gap = cfg.gap; P = SKIES[cfg.sky] || SKIES.day;
-  sim = new Sim({ gap, forts: { '-1': cfg.mine || 'hut', 1: cfg.fort || 'hut' }, kegs: cfg.kegs || 0, kingHp: { 1: cfg.hp || 100 } });
+  sim = new Sim({ gap, forts: { '-1': cfg.mine || 'hut', 1: cfg.fort || 'hut' }, kegs: cfg.kegs || 0, kingHp: { 1: cfg.hp || 100, '-1': cfg.mode === 'campaign' ? 160 : 100 } });
   gunners = [];
   if (cfg.mode !== 'sandbox' && cfg.mode !== 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
@@ -52,6 +52,8 @@ function start(cfg) {
   particles = []; trail = []; texts = []; fires = []; scorch = []; rec = []; scene = null; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   spawnFolk();
+  ammo = {}; ammoT = 22;
+  if (cfg.mode !== 'attract' && cfg.mode !== 'sandbox') for (const s of cfg.mode === 'versus' ? [-1, 1] : [-1]) ammo[s] = { sel: 'stone', n: { triple: 3, keg: 2, fire: 2 } };
   blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
   tut = cfg.tutorial ? 0 : -1; tutT = 0; ME = -1; turnT = TURN;
   fit();
@@ -98,6 +100,7 @@ function ui() {
   $('pause').classList.toggle('hide', !paused);
   $('hud').classList.toggle('hide', !playing || G.mode === 'sandbox');
   $('tools').classList.toggle('hide', !playing);
+  ammoUi();
   $('sandbox').classList.toggle('hide', G.mode !== 'sandbox');
   if (!playing || phase === 'result') $('hint').classList.remove('on');
   $('lvl').textContent = G.mode === 'campaign' ? `${G.id}. ${G.name}` : G.name || '';
@@ -169,6 +172,7 @@ canvas.addEventListener('pointerdown', (e) => {
   const sandbox = G.mode === 'sandbox';
   const o = e.button === 0 && phase === 'play' && under(p, sandbox ? 0 : ME, sandbox);
   if (o && (sim.grab(p.x, p.y, sandbox ? 0 : ME, sandbox) || sim.grabObj(o))) { mouse.mode = 'obj'; mouse.side = sandbox ? Math.sign(p.x) : ME; canvas.style.cursor = 'grabbing'; sfx('grab'); }
+  else if (e.button === 0 && phase === 'play' && !sandbox && sim.trick(ME)) mouse.mode = null;
   else mouse.mode = 'pan';
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -195,15 +199,48 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 'q' || k === 'a') mouse.spin = 1;
   if (k === 'e' || k === 'd') mouse.spin = -1;
-  if (k === 'f' || k === ' ') fit();
+  if (k === 'f') fit();
+  if (k === ' ' && phase === 'play' && sim && G.mode !== 'attract' && G.mode !== 'sandbox') { e.preventDefault(); sim.trick(ME); }
+  if ('1234'.includes(k) && k) pickAmmo(['stone', 'triple', 'keg', 'fire'][+k - 1]);
   if (k === 'p' || k === 'escape') togglePause();
   if (k === 'm') { setMuted(!isMuted()); ui(); }
   if (k === 'n') { setMusicOn(!isMusicOn()); ui(); }
-  if (k === '1') { view.z = W / (TOWN_W + 8); view.x = -(gap / 2 + TOWN_W / 2 - 1); view.y = (0.2 * H) / view.z; }
 });
 addEventListener('keyup', (e) => { if ('qead'.includes(e.key.toLowerCase())) mouse.spin = 0; });
 addEventListener('resize', () => { resize(); fit(); });
 addEventListener('blur', () => { if (G.mode !== 'attract' && phase === 'play' && G.mode !== 'sandbox' && !paused) togglePause(); });
+
+// ---------- ammunition: what the squire's rock turns into once it lies in the cradle ----------
+const SHOTS = { stone: 'rock', triple: 'rock', keg: 'keg', fire: 'firepot' };
+let ammo = {}, ammoT = 0;
+function pickAmmo(t) {
+  const a = ammo[ME];
+  if (!a || phase !== 'play' || (t !== 'stone' && a.n[t] <= 0)) return;
+  a.sel = t; sfx('grab'); ammoUi();
+}
+function ammoUi() {
+  const a = ammo[ME];
+  $('ammo').classList.toggle('hide', !a || G.mode === 'attract' || G.mode === 'sandbox' || phase === 'result' || phase === 'menu');
+  if (!a) return;
+  for (const b of document.querySelectorAll('[data-ammo]')) {
+    const t = b.dataset.ammo;
+    b.classList.toggle('on', a.sel === t); b.disabled = t !== 'stone' && a.n[t] <= 0;
+    b.querySelector('u').textContent = t === 'stone' ? '\u221e' : '\u00d7' + a.n[t];
+  }
+}
+function tendCradle() {
+  const a = ammo[ME];
+  if (!a || phase !== 'play') return;
+  const L = sim.loaded(ME), sp = sim.leverSpots(ME);
+  if (!L.length || !sp || Math.abs(sp.arm.body.angvel()) > 0.3 || L.some((o) => Math.hypot(o.vx, o.vy) > 0.4)) return;
+  if (L.some((o) => !o.byAmmo && o.kind !== 'rock')) return; // something the player put there by hand
+  const want = a.sel !== 'stone' && a.n[a.sel] > 0 ? a.sel : 'stone';
+  let base = L[0];
+  if ((base.byAmmo || 'stone') === want) return;
+  if (base.kind !== SHOTS[want]) base = sim.swap(base, SHOTS[want]);
+  base.byAmmo = want === 'stone' ? null : want;
+  fx('poof', base.x, base.y); sfx('supply', { pan: pan(base.x), power: 0.5 });
+}
 
 // ---------- rules that live outside the physics ----------
 function supply(dt) {
@@ -219,6 +256,11 @@ function supply(dt) {
     else if (mine('block') + mine('halfblock') / 2 < (blocks0[s] || 0) - 1 && mine('block') < 14) o = sim.spawn('block', at(13.2 + rnd(0.6)), 1.2 + rnd(1)); // masonry to rebuild with
     if (o) { fx('poof', o.x, o.y); if (s === ME) sfx('supply', { pan: pan(o.x), power: 0.4 }); }
   }
+  ammoT -= dt;
+  if (ammoT <= 0) { // the odd special shot arrives with the supplies
+    ammoT = 22;
+    for (const s in ammo) { const n = ammo[s].n, t = ['triple', 'keg', 'fire'].sort((x, y) => n[x] - n[y])[0]; if (n[t] < 4) { n[t]++; if (+s === ME) ammoUi(); } }
+  }
   if (G.kegs) {
     supplyT.keg -= dt;
     if (supplyT.keg <= 0) {
@@ -232,6 +274,8 @@ const TUT = [
   ['Your catapult is loaded. Pick up a <b>boulder</b>, lift it high above the <b>short end</b> of the arm (nearest the gorge).', () => aim && hold()],
   ['The dotted arc shows where the shot lands. <b>Higher drop, longer shot.</b> Let go!', () => stats.shots > 0],
   ['Your <b>squire</b> lifts the boulder off and reloads the cradle with a rock. Then it is your turn again: one drag per shot.', () => sim.loaded(ME).length > 0 && tutT > 2],
+  ['While your shot is in the air, <b>click</b> (or press Space) to <b>slam</b> it straight down on their heads.', () => tutT > 8],
+  ['Bottom right: choose <b>Scatter</b>, <b>Powder keg</b> or <b>Fire pot</b> (keys 1-4). Fire burns roofs and roasts kings.', () => tutT > 8],
   ['Smash the hut and hit the red king. Need more range? Drop the boulder a little <b>closer to the pivot</b>.', () => tutT > 9],
 ];
 function tutorial(dt) {
@@ -400,6 +444,13 @@ function drawPoly(pts, r, seed) {
   ctx.fillStyle = roundStone(r); ctx.fill(); ctx.stroke();
   speckle(seed, 4, r * 0.7, r * 0.7);
 }
+function drawPot(r) { // a clay pot of burning pitch
+  ctx.fillStyle = '#ffb03a'; ctx.beginPath(); ctx.moveTo(-r * 0.45, -r * 0.8); ctx.quadraticCurveTo(Math.sin(now * 14) * r * 0.3, -r * 2.1 - Math.sin(now * 19) * r * 0.25, r * 0.45, -r * 0.8); ctx.fill();
+  ctx.fillStyle = '#fff0a0'; ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.8); ctx.quadraticCurveTo(0, -r * 1.5, r * 0.2, -r * 0.8); ctx.fill();
+  ctx.fillStyle = stoneFill('#c9683a', '#7d3519', -r, r); ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5c2410'; ctx.fillRect(-r * 0.55, -r * 1.02, r * 1.1, r * 0.22);
+  ctx.strokeStyle = 'rgba(255,220,170,.35)'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 3.5, 4.6); ctx.stroke();
+}
 function drawBarrel(r, keg) {
   const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 0, 0, 0, r); g.addColorStop(0, keg ? '#e0594a' : '#d39a58'); g.addColorStop(1, keg ? '#7c1f18' : '#8a5a2c');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
@@ -453,6 +504,7 @@ function drawObject(o, held) {
   else if (o.kind === 'boulder') drawBoulder(k.r, o.seed);
   else if (k.pts) drawPoly(k.pts, k.r, o.seed);
   else if (o.kind === 'barrel' || o.kind === 'keg') drawBarrel(k.r, o.kind === 'keg');
+  else if (o.kind === 'firepot') drawPot(k.r);
   else if (o.kind === 'wedge') drawWedge(k.hx, k.hy, o.seed);
   else {
     drawWood(k.hx, k.hy, o.seed, k.lips);
@@ -526,6 +578,15 @@ function handleEvents() {
       { const L = sim.lever[ev.side]; if (L) { fx('dust', L.px, 0.2, 6); shake = Math.max(shake, 0.18); for (let i = 0; i < 5; i++) part('wood', L.px, L.py, rnd(3, -3), rnd(5, 2), { decay: 1.6, size: 0.05 }); } }
       if (G.mode === 'attract' || ev.side === ME || !hold()) { shot = ev.obj; shotT = now; }
       if (ev.side === ME && phase === 'play' && now - (stats.lastShot || -9) > 1) { stats.shots++; stats.lastShot = now; }
+      if (ev.obj.byAmmo === 'triple') sim.split(ev.obj);
+      if (ev.side === ME && ev.obj.byAmmo && ammo[ME] && ammo[ME].n[ev.obj.byAmmo] > 0) { const a = ammo[ME]; if (--a.n[ev.obj.byAmmo] <= 0) a.sel = 'stone'; ammoUi(); }
+    } else if (ev.type === 'smash') {
+      fx('dust', ev.x, ev.y, 8); burst(ev.x, ev.y, 8, 'star', 3); shake = Math.max(shake, 0.35); hitStop = Math.max(hitStop, 0.04); sfx('thud', { ...p, power: 1 });
+    } else if (ev.type === 'slam') {
+      burst(ev.x, ev.y, 10, 'star', 4); fx('poof', ev.x, ev.y); sfx('whoosh', { ...p, power: 1 }); shake = Math.max(shake, 0.12);
+    } else if (ev.type === 'fire') {
+      fires.push({ x: ev.x, y: ev.y, t: 7 }); fx('dust', ev.x, ev.y, 6); flash = Math.max(flash, 0.15); sfx('boom', { ...p, power: 0.45, rate: 1.5 }); stirFolk('panic', 0, ev.x);
+      if (Math.abs(ev.x) > gap / 2) quip(Math.sign(ev.x), ['Fire! FIRE!', 'Fetch water!', 'My beams!', 'It burns!']);
     } else if (ev.type === 'hurt') {
       burst(ev.x, ev.y + 0.5, 10, 'star', 4); stirFolk('cheer', -ev.side); stirFolk('panic', 0, ev.x);
       const dmg = Math.round(ev.power);
@@ -643,7 +704,7 @@ function drawLights() { // drawn after the ambient tint so they glow
     const s = i % 2 ? 1 : -1, x = s * (gap / 2 + 2 + hash(i) * 22) + Math.sin(now * 0.4 + i) * 1.5, y = 0.6 + hash(i + 9) * 3 + Math.sin(now * 0.7 + i * 2);
     glow(x, y, 0.35, 0.5 + 0.5 * Math.sin(now * 2 + i * 1.7), '190,255,120');
   }
-  for (const o of sim.objects) if (o.flying && o.kind === 'keg') glow(o.x, o.y, 1.6, 0.6);
+  for (const o of sim.objects) if (o.kind === 'firepot' || (o.flying && o.kind === 'keg')) glow(o.x, o.y, o.flying ? 1.8 : 1, 0.6);
   ctx.globalCompositeOperation = 'source-over';
 }
 
@@ -965,6 +1026,7 @@ function update(dt) {
   }
   fires = fires.filter((f) => f.t > 0);
   if (acc > DT * 8) acc = 0;
+  if (live) tendCradle();
   handleEvents();
   updateFolk(dt * ts);
   updateAim();
@@ -976,7 +1038,7 @@ function update(dt) {
     endDrag(); ME = -ME; turnT = TURN; hover = null;
     banner(`<span style="color:${ME < 0 ? '#9cc0ff' : '#ff9d94'}">${ME < 0 ? 'Blue' : 'Red'}'s turn</span>`, 900); sfx('horn', { power: 0.3, rate: ME < 0 ? 1 : 1.2 });
   }
-  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Your squire loads the cradle. Lift a boulder high over the short end of the arm and let go. <b>F</b> fits the view, scroll zooms.', 9); }
+  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Pick your shot with <b>1-4</b>. Lift a boulder high over the short end of the arm and let go. <b>Click while the shot flies</b> to slam it down.', 9); }
   if ((phase === 'play' || phase === 'ending') && frame % 2 === 0 && G.mode !== 'sandbox') {
     rec.push(sim.objects.map((o) => ({ kind: o.kind, k: o.k, x: o.x, y: o.y, angle: o.angle, seed: o.seed, dmg: o.dmg, side: o.side, hp: o.hp, maxHp: o.maxHp, dead: o.dead, hurtT: o.hurtT, cup: o.cup, flying: o.flying })));
     if (rec.length > 170) rec.shift();
@@ -1068,3 +1130,4 @@ if (q.get('level')) start({ ...LEVELS[+q.get('level') - 1], mode: 'campaign' });
 if (q.get('sky')) P = SKIES[q.get('sky')];
 window.__game = { perf, get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
 requestAnimationFrame(tick);
+document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-ammo]'); if (b) pickAmmo(b.dataset.ammo); });

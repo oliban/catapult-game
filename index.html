@@ -34,6 +34,12 @@
   #tools button { font-size: 13px; padding: 5px 11px; opacity: .9; }
   #sandbox { position: fixed; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 5px; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px; font-size: 13px; }
   #sandbox button { padding: 4px 10px; }
+  #ammo { position: fixed; right: 14px; bottom: 14px; display: flex; gap: 8px; }
+  #ammo button { position: relative; font-size: 14px; padding: 8px 12px 8px 30px; min-width: 96px; text-align: left; }
+  #ammo button kbd { position: absolute; left: 7px; top: 50%; transform: translateY(-50%); }
+  #ammo button u { text-decoration: none; float: right; margin-left: 8px; font-weight: bold; }
+  #ammo button.on { background: linear-gradient(#ffd75e, #e9a21c); box-shadow: 0 0 14px rgba(255, 200, 80, .8); transform: translateY(-3px); }
+  #ammo button:disabled { opacity: .45; cursor: not-allowed; }
   #hint { position: fixed; bottom: 60px; left: 50%; transform: translate(-50%, 30px); max-width: min(720px, 70vw); text-align: center; font-size: 16px; line-height: 1.4; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px 20px; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
   #hint.on { opacity: 1; transform: translate(-50%, 0); }
   #hint b { color: var(--gold); }
@@ -93,6 +99,7 @@
   <button data-k="boulder">Boulder</button><button data-k="rock">Rock</button><button data-k="keg">Powder keg</button><button data-k="block">Stone block</button>
   <button data-k="plank">Plank</button><button data-k="longplank">Long plank</button><button data-k="barrel">Barrel</button><button data-k="wedge">Wedge</button>
 </div>
+<div id="ammo" class="hide"><button data-ammo="stone"><kbd>1</kbd>Stone<u></u></button><button data-ammo="triple"><kbd>2</kbd>Scatter<u></u></button><button data-ammo="keg"><kbd>3</kbd>Powder keg<u></u></button><button data-ammo="fire"><kbd>4</kbd>Fire pot<u></u></button></div>
 <div id="hint"></div>
 <div id="banner"></div>
 
@@ -124,6 +131,8 @@
   <li><b>Load:</b> your squire keeps the cradle on the long end of the arm stocked with rocks. Swap in a powder keg yourself when you want a bang.</li>
   <li><b>Fire:</b> lift a boulder above the short end and let go. The <b>dotted arc</b> shows where the shot will land before you drop.</li>
   <li><b>Aim:</b> a higher drop throws further. So does dropping the boulder a little closer to the pivot.</li>
+  <li><b>Shots:</b> keys <b>1-4</b> pick stone, scatter, powder keg or fire pot. Fire burns roofs, roasts kings and lights powder.</li>
+  <li><b>Slam:</b> click (or Space) while your shot is in the air to smash it straight down. A flying keg goes off instead.</li>
   <li><b>Again:</b> the squire lifts the boulder off and reloads. One drag per shot. (Faster if you lift it off yourself.)</li>
   <li>The cradle takes more than rocks: two rocks make a scatter shot, a half block hits harder, a keg goes bang.</li>
   <li>Powder kegs explode on a hard knock, wherever that happens. Fresh rocks arrive every few seconds.</li>
