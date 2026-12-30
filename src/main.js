@@ -52,7 +52,7 @@ function start(cfg) {
   if (cfg.mode !== 'sandbox' && cfg.mode !== 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
   else if (cfg.mode !== 'sandbox') { gunners.push(new Gunner(sim, -1, AI_LEVELS.hard, 0.5, true)); if (cfg.mode === 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS.hard, 0.5, true)); } // squires reload for human players
-  particles = []; trail = []; texts = []; fires = []; scorch = []; rec = []; scene = null; shot = null; slowT = 0; paused = false; winner = 0;
+  confetti = 0; particles = []; trail = []; texts = []; fires = []; scorch = []; rec = []; scene = null; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   spawnFolk();
   ammo = {}; ammoT = 22; balloon = null; balloonT = 16; balloonN = Math.floor(rnd(3));
@@ -478,8 +478,8 @@ function speckle(seed, n, rx, ry) {
     ctx.beginPath(); ctx.arc(Math.cos(a) * d * rx * 0.8, Math.sin(a) * d * ry * 0.8, 0.02 + hash(seed + i * 5) * 0.03, 0, 7); ctx.fill();
   }
 }
-function drawBlock(hx, hy, seed) {
-  ctx.fillStyle = stoneFill('#cfccc0', '#8d8a80', -hy, hy);
+function drawBlock(hx, hy, seed, side = 0) { // each town quarries its own stone
+  ctx.fillStyle = side < 0 ? stoneFill('#ccd6e4', '#7d899c', -hy, hy) : side > 0 ? stoneFill('#e6cfb4', '#a17f66', -hy, hy) : stoneFill('#cfccc0', '#8d8a80', -hy, hy);
   ctx.fillRect(-hx, -hy, hx * 2, hy * 2);
   speckle(seed, 9, hx, hy);
   ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-hx, -hy, hx * 2, 0.06); ctx.fillRect(-hx, -hy, 0.06, hy * 2);
@@ -562,7 +562,7 @@ function drawObject(o, held) {
   ctx.strokeStyle = OUT; ctx.lineWidth = 0.04; ctx.lineJoin = 'round';
   if (held) { ctx.shadowColor = '#fff3a0'; ctx.shadowBlur = 16 * dpr; }
   if (o.kind === 'king') { if (!o.dead) { const lowHp = o.hp < o.maxHp * 0.35; ctx.translate(lowHp ? Math.sin(now * 38) * 0.015 : 0, 0); ctx.transform(1, 0, Math.sin(now * 1.7 + o.side) * 0.02, 1 + Math.sin(now * 2.6 + o.side) * 0.012, 0, 0); } drawKing(o); }
-  else if (o.kind === 'block' || o.kind === 'halfblock') drawBlock(k.hx, k.hy, o.seed);
+  else if (o.kind === 'block' || o.kind === 'halfblock') drawBlock(k.hx, k.hy, o.seed, o.home ?? (o.home = Math.abs(o.x) > gap / 2 ? Math.sign(o.x) : 0));
   else if (o.kind === 'boulder') drawBoulder(k.r, o.seed);
   else if (k.pts) drawPoly(k.pts, k.r, o.seed);
   else if (o.kind === 'barrel' || o.kind === 'keg') drawBarrel(k.r, o.kind === 'keg');
@@ -635,12 +635,12 @@ function handleEvents() {
     else if (ev.type === 'boom') { fx('boom', ev.x, ev.y); fires.push({ x: ev.x, y: Math.max(0.1, ev.y - 0.4), t: 7 }); stirFolk('panic', 0, ev.x); if (ev.y < 3 && Math.abs(ev.x) > gap / 2) scorch.push({ x: ev.x, r: 2.6 }); quip(Math.sign(ev.x) || 1, ['My roof!', 'Fire! FIRE!', 'Who lit that?!', 'Not the powder!']); shake = 0.9; flash = Math.max(flash, 0.35); sfx('boom', { ...p, power: 1 }); }
     else if (ev.type === 'poof') fx('poof', ev.x, ev.y);
     else if (ev.type === 'launch') {
-      if (!AMMO.includes(ev.obj.kind) || Math.abs(ev.obj.vx) < 5) continue;
+      if (!AMMO.includes(ev.obj.kind) || Math.abs(ev.obj.vx) < 1.5) continue; // a steep launch is still a launch
       sfx('whoosh', { ...p, power: 0.7 }); sfx('creak', { ...p, power: 0.4 });
       { const L = sim.lever[ev.side]; if (L) { fx('dust', L.px, 0.2, 6); shake = Math.max(shake, 0.18); for (let i = 0; i < 5; i++) part('wood', L.px, L.py, rnd(3, -3), rnd(5, 2), { decay: 1.6, size: 0.05 }); } }
       if (G.mode === 'attract' || ev.side === ME || (!hold() && !(shot && shot.from === ME && !shot.gone && now - shotT < 1))) { shot = ev.obj; shotT = now; } // the player's own shot keeps the camera
       if (ev.side === ME && phase === 'play' && now - (stats.lastShot || -9) > 1) { stats.shots++; stats.lastShot = now; }
-      if (ev.obj.byAmmo === 'triple') sim.split(ev.obj);
+      if (ev.obj.byAmmo === 'triple') ev.obj.splitAt = sim.time + 0.3; // split once it is clear of the arm
       if (ev.side === ME && ev.obj.byAmmo && ammo[ME] && ammo[ME].n[ev.obj.byAmmo] > 0) { const a = ammo[ME]; if (--a.n[ev.obj.byAmmo] <= 0) a.sel = 'stone'; ammoUi(); }
     } else if (ev.type === 'smash') {
       fx('dust', ev.x, ev.y, 8); burst(ev.x, ev.y, 8, 'star', 3); shake = Math.max(shake, 0.35); hitStop = Math.max(hitStop, 0.04); sfx('thud', { ...p, power: 1 });
@@ -665,6 +665,7 @@ function handleEvents() {
     } else if (ev.type === 'dead') {
       stirFolk('cheer', -ev.side); for (const f of folk) if (f.s === -ev.side) f.t = 6;
       for (let i = 0; i < 3; i++) part('crown', ev.x, ev.y + 0.7, rnd(2, -2), rnd(9, 6), { decay: 0.25, size: 0.3, g: 15 });
+      confetti = 3.5;
       if (G.mode === 'sandbox') { banner(`The ${TEAM[ev.side].name} king has fallen!`, 2500); continue; }
       if (phase === 'play' || G.mode === 'attract') {
         winner = -ev.side; endT = 2.4; slowT = 1.3; shot = null; sim.over = true;
@@ -1004,6 +1005,18 @@ function drawParticles() {
   }
 }
 
+let confetti = 0;
+function drawConfetti(dt) { // a shower of paper when a king falls
+  if (confetti <= 0) return; confetti -= dt;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const t = 3.5 - confetti, cols = ['#ffd34d', '#ff6a5a', '#6ab0ff', '#8be28b', '#ffffff', '#ff9de0'];
+  ctx.globalAlpha = Math.min(1, confetti / 0.8);
+  for (let i = 0; i < 110; i++) {
+    const x = hash(i) * W + Math.sin(t * 2 + i) * 30, y = -40 - hash(i + 5) * H * 0.7 + t * (240 + hash(i + 9) * 260), a = t * (3 + hash(i + 1) * 5) + i;
+    ctx.fillStyle = cols[i % cols.length]; ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.fillRect(-5, -2.5 * Math.cos(a * 1.3), 10, 5 * Math.cos(a * 1.3)); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
 function drawWind() { // streaks of air so the wind can be seen as well as read
   const w = sim.wind || 0; if (!w) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
@@ -1040,6 +1053,14 @@ function drawOverlay() { // screen space: numbers, king health, weather, vignett
     ctx.lineWidth = px * 0.22; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(t.text, p.x, p.y); ctx.fillStyle = t.color; ctx.fillText(t.text, p.x, p.y);
   }
   ctx.globalAlpha = 1;
+  if (!P.snow && !P.rain && !P.fog && !P.fireflies) { // petals by day, leaves and embers towards evening
+    const warm = P.stars > 0.1, n = 26, w = (sim.wind || 0) * 40;
+    for (let i = 0; i < n; i++) {
+      const sp = 22 + hash(i + 3) * 30, x = ((hash(i) * W * 1.3 + now * (18 + hash(i + 7) * 22 + w) + Math.sin(now * 0.9 + i) * 26 - cam.x * cam.z * 0.12) % (W + 40) + W + 40) % (W + 40) - 20, y = (hash(i + 40) * H + now * sp) % (H * 0.86), a = now * (1.2 + hash(i + 2)) + i, r = 2.4 + hash(i + 9) * 2.4;
+      ctx.fillStyle = warm ? `rgba(255,${150 + (i % 3) * 30},90,.75)` : i % 4 ? 'rgba(255,214,228,.8)' : 'rgba(255,255,255,.8)';
+      ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.35 + 0.3 * Math.abs(Math.sin(a))), a, 0, 7); ctx.fill();
+    }
+  }
   if (P.snow) {
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     for (let i = 0; i < 150; i++) { const sp = 30 + hash(i + 3) * 45, x = ((hash(i) * W * 1.2 + Math.sin(now * 0.6 + i) * 30 - cam.x * cam.z * 0.1) % W + W) % W, y = (hash(i + 40) * H + now * sp) % H, r = 1 + hash(i + 9) * 2.2; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
@@ -1098,6 +1119,7 @@ function update(dt) {
   fires = fires.filter((f) => f.t > 0);
   if (acc > DT * 8) acc = 0;
   if (live) { tendCradle(); updateBalloon(dt * ts); }
+  for (const o of sim.objects) if (o.splitAt && sim.time >= o.splitAt) { o.splitAt = 0; if (!o.gone && o.flying) { sim.split(o); fx('poof', o.x, o.y); } }
   sim.wind = G.wind ? G.wind * (0.8 + 0.2 * Math.sin(sim.time * 0.3)) : 0;
   handleEvents();
   updateFolk(dt * ts);
@@ -1142,7 +1164,7 @@ function update(dt) {
   else if (shot && mouse.mode !== 'obj') {
     if (shot.flying && !shot.gone) { shotT = now; shotAt = { x: shot.x + shot.vx * 0.3, y: shot.y, far: Math.abs(shot.x) < gap / 2 + 3 || Math.sign(shot.x) !== shot.from } ; }
     if (now - shotT > 1.9 || !shotAt) shot = null;
-    else if (shotAt.far && shotAt.y < 16 && view.z < fitZ() * 1.2) { tgt.z = fitZ() * 1.75; tgt.x = clamp(shotAt.x, -gap / 2 - 13, gap / 2 + 13); tgt.y = (0.24 * H) / tgt.z + Math.max(0, shotAt.y - 10) * 0.5; }
+    else if (shotAt.far && shotAt.y < 16 && view.z < fitZ() * 1.2) { const tk = shot && sim.kings[-shot.from], on = tk && !tk.gone && Math.sign(shotAt.x) === Math.sign(tk.x) && Math.abs(shotAt.x) > gap / 2; tgt.z = fitZ() * (on ? 2 : 1.6); tgt.x = on ? clamp((shotAt.x + tk.x * 2) / 3, -gap / 2 - 14, gap / 2 + 14) : clamp(shotAt.x, -gap / 2 - 13, gap / 2 + 13); tgt.y = (0.24 * H) / tgt.z + Math.max(0, shotAt.y - 10) * 0.5; }
   }
   const e = 1 - Math.exp(-dt * (shot ? 3.5 : 6));
   cam.x += (tgt.x - cam.x) * e; cam.y += (tgt.y - cam.y) * e; cam.z += (tgt.z - cam.z) * e;
@@ -1193,6 +1215,7 @@ function render() {
   if (G.mode !== 'sandbox') drawForeground();
   drawWind();
   drawOverlay();
+  drawConfetti(1 / 60);
 }
 
 await initPhysics();

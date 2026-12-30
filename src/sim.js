@@ -474,9 +474,9 @@ export class Sim {
   remove(o) { if (o.gone) return; o.gone = true; o.dropped = true; this._drop(o); this.objects = this.objects.filter((x) => x !== o); }
   split(o) { // a scatter shot: two more stones fly alongside the first
     const v = o.body.linvel(), sp = Math.hypot(v.x, v.y) || 1;
-    for (const k of [-1, 1]) {
-      const p = this.spawn('rock', o.x + (k * 0.62 * v.x) / sp, o.y + (k * 0.62 * v.y) / sp);
-      p.body.setLinvel({ x: v.x * (1 + k * 0.05), y: v.y * (1 + k * 0.03) }, true);
+    for (const k of [1, 2]) { // both fly just ahead of the first, clear of the arm
+      const p = this.spawn('rock', o.x + (k * 0.64 * v.x) / sp, o.y + (k * 0.64 * v.y) / sp + 0.05);
+      p.body.setLinvel({ x: v.x * (1 + k * 0.045), y: v.y * (1 + k * 0.02) }, true);
       p.flying = p.shot = true; p.from = o.from;
     }
   }
