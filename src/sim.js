@@ -378,7 +378,7 @@ export class Sim {
         f.t -= 0.25;
         for (const o of this.objects) {
           if (o.gone || o.pinned || Math.hypot(o.x - f.x, o.y - f.y) > FIRE_R) continue;
-          if (o.kind === 'king') { if (!o.dead && o.cooked !== this.time) { o.cooked = this.time; this._hurt(o, 1.3); } }
+          if (o.kind === 'king') { if (!o.dead && this.time - (o.cooked ?? -9) >= 0.95) { o.cooked = this.time; this._hurt(o, 5); } }
           else if (o.k.explode) o.dmg += 0.7;
           else if (['plank', 'longplank', 'stub', 'stave', 'barrel'].includes(o.kind)) o.dmg += o.k.tough * 0.09;
         }

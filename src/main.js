@@ -576,7 +576,7 @@ function handleEvents() {
       if (!AMMO.includes(ev.obj.kind) || Math.abs(ev.obj.vx) < 5) continue;
       sfx('whoosh', { ...p, power: 0.7 }); sfx('creak', { ...p, power: 0.4 });
       { const L = sim.lever[ev.side]; if (L) { fx('dust', L.px, 0.2, 6); shake = Math.max(shake, 0.18); for (let i = 0; i < 5; i++) part('wood', L.px, L.py, rnd(3, -3), rnd(5, 2), { decay: 1.6, size: 0.05 }); } }
-      if (G.mode === 'attract' || ev.side === ME || !hold()) { shot = ev.obj; shotT = now; }
+      if (G.mode === 'attract' || ev.side === ME || (!hold() && !(shot && shot.from === ME && !shot.gone && now - shotT < 1))) { shot = ev.obj; shotT = now; } // the player's own shot keeps the camera
       if (ev.side === ME && phase === 'play' && now - (stats.lastShot || -9) > 1) { stats.shots++; stats.lastShot = now; }
       if (ev.obj.byAmmo === 'triple') sim.split(ev.obj);
       if (ev.side === ME && ev.obj.byAmmo && ammo[ME] && ammo[ME].n[ev.obj.byAmmo] > 0) { const a = ammo[ME]; if (--a.n[ev.obj.byAmmo] <= 0) a.sel = 'stone'; ammoUi(); }
@@ -1069,8 +1069,8 @@ function update(dt) {
   else if ((phase === 'ending' || (G.mode === 'attract' && winner)) && k && !k.gone) { tgt.x = k.x; tgt.y = k.y + 1.5; tgt.z = fitZ() * 2.6; }
   else if (shot && mouse.mode !== 'obj') {
     if (shot.flying && !shot.gone) { shotT = now; shotAt = { x: shot.x + shot.vx * 0.3, y: shot.y, far: Math.abs(shot.x) < gap / 2 + 3 || Math.sign(shot.x) !== shot.from } ; }
-    if (now - shotT > 1.3 || !shotAt) shot = null;
-    else if (shotAt.far && shotAt.y < 16 && view.z < fitZ() * 1.2) { tgt.z = fitZ() * 1.4; tgt.x = clamp(shotAt.x, -gap / 2 - 11, gap / 2 + 11); tgt.y = (0.24 * H) / tgt.z + Math.max(0, shotAt.y - 10) * 0.5; }
+    if (now - shotT > 1.9 || !shotAt) shot = null;
+    else if (shotAt.far && shotAt.y < 16 && view.z < fitZ() * 1.2) { tgt.z = fitZ() * 1.75; tgt.x = clamp(shotAt.x, -gap / 2 - 13, gap / 2 + 13); tgt.y = (0.24 * H) / tgt.z + Math.max(0, shotAt.y - 10) * 0.5; }
   }
   const e = 1 - Math.exp(-dt * (shot ? 3.5 : 6));
   cam.x += (tgt.x - cam.x) * e; cam.y += (tgt.y - cam.y) * e; cam.z += (tgt.z - cam.z) * e;
@@ -1128,6 +1128,6 @@ music('menu');
 const q = new URLSearchParams(location.search); // test hooks
 if (q.get('level')) start({ ...LEVELS[+q.get('level') - 1], mode: 'campaign' });
 if (q.get('sky')) P = SKIES[q.get('sky')];
-window.__game = { perf, get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
+window.__game = { perf, get aim() { return aim; }, get dbg() { return { shot: shot && { kind: shot.kind, from: shot.from, flying: shot.flying, x: shot.x }, shotAt, dt: now - shotT, mode: mouse.mode, vz: view.z, fz: fitZ(), cz: cam.z }; }, get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
 requestAnimationFrame(tick);
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-ammo]'); if (b) pickAmmo(b.dataset.ammo); });
