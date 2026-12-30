@@ -6,7 +6,7 @@ import { Post } from '../render/post.js';
 import { THEMES } from '../render/themes.js';
 import { drawPiece, drawKing, drawShot, drawCatapult, TEAM } from '../render/sprites.js';
 import { clamp, rnd, TAU, makeCanvas, drawBlob } from '../render/util.js';
-import { GRAVITY, DT, GORGE_DEPTH } from '../sim/defs.js';
+import { GRAVITY, DT, GORGE_DEPTH, AMMO } from '../sim/defs.js';
 import { sfx } from '../audio.js';
 import { PLAYER, FOE } from './match.js';
 
@@ -145,6 +145,13 @@ export class View {
           fx.rings.push({ x: e.x, y: e.y, r: 0.2, max: 2.6, life: 1 });
           this.play('ability');
           break;
+        case 'balloon': {
+          fx.confetti(e.x, e.y, 30);
+          fx.spray('chip', e.x, e.y, 16, 8, { color: '#c9a06a', size: 0.18 });
+          fx.text(e.x, e.y + 1.5, `+1 ${AMMO[e.reward].name}!`, '#8dffb0', 1.2);
+          this.play('gold');
+          break;
+        }
         case 'fizzle': fx.dust(e.x, e.y, 6, 0.6); break;
         case 'hurt':
           if (e.power >= 3) { fx.text(e.x, e.y + 1.6, `-${Math.round(Math.min(e.power, 100))}`, '#ff6b5e', 1.2); this.play('hurt'); fx.spray('spark', e.x, e.y, 8, 5, { decay: 1.6, size: 0.1 }); }
@@ -222,7 +229,7 @@ export class View {
     // catapults
     for (const s of [PLAYER, FOE]) {
       const side = m.sides[s];
-      if (!side.gunner && s === FOE && m.cfg.campaign) continue;
+      if (s === FOE && !side.gunner && !Object.keys(side.ammo).length) continue; // nobody to man it
       const p = w.launchPoint(s);
       const mine = m.turn === s && m.phase === 'aim';
       const pull = mine ? (this.aim?.side === s ? this.aim.power : side.gunner && m.plan ? clamp((m.timer - 0.5) / 1.2, 0, 1) * clamp(m.plan.speed / 40, 0.3, 1) : 0) : 0;
@@ -258,6 +265,8 @@ export class View {
       ctx.restore();
     }
 
+    for (const b of w.balloons) this.drawBalloon(ctx, gctx, b, now);
+
     // projectiles
     for (const s of shots) {
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.angle); ctx.scale(1, -1);
@@ -279,6 +288,7 @@ export class View {
     fx.drawTexts(ctx, cam);
     this.drawShotPointer();
     this.drawPull();
+    this.drawTutorial();
 
     this.post.render(this.scene, this.glow, {
       tint: theme.tint,
@@ -287,6 +297,42 @@ export class View {
       time: now,
       sat: this.slow > 0 ? 0.75 : 1.1,
     });
+  }
+
+  drawBalloon(ctx, gctx, b, now) {
+    const { x, y } = b, sway = Math.sin(now * 1.3 + b.phase) * 0.12;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(sway);
+    ctx.strokeStyle = '#3a2415'; ctx.lineWidth = 0.07;
+    for (const dx of [-0.7, 0.7]) { ctx.beginPath(); ctx.moveTo(dx, -0.4); ctx.lineTo(dx * 0.55, -1.7); ctx.stroke(); }
+    const g = ctx.createRadialGradient(-0.4, 0.7, 0.1, 0, 0.2, 1.5);
+    g.addColorStop(0, '#fff0b8'); g.addColorStop(0.5, '#e8a53a'); g.addColorStop(1, '#8a4718');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, 0.3, 1.2, 1.35, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(150,40,30,.75)'; ctx.lineWidth = 0.16;
+    for (const k of [0.35, 0.82]) { ctx.beginPath(); ctx.ellipse(0, 0.3, 1.2 * k, 1.35, 0, 0, TAU); ctx.stroke(); }
+    ctx.fillStyle = '#7b4d25'; ctx.strokeStyle = '#2a170a'; ctx.lineWidth = 0.08;
+    ctx.fillRect(-0.5, -2.35, 1, 0.7); ctx.strokeRect(-0.5, -2.35, 1, 0.7);
+    ctx.translate(0, -2); ctx.scale(1, -1);
+    drawShot(ctx, b.reward, 0.27, now);
+    ctx.restore();
+    drawBlob(gctx, '255,200,100', x, y, 2.2, 0.3);
+  }
+
+  // shows a new player how to shoot
+  drawTutorial() {
+    const m = this.match;
+    if (this.quiet || this.levelIndex !== 0 || !m.cfg.campaign || m.sides[-1].shots || m.phase !== 'aim' || this.aim || m.timer < 0.5) return;
+    const { ctx, cam } = this, k = (this.now % 2.4) / 2.4;
+    const p = Math.min(1, Math.max(0, (k - 0.15) / 0.55)), e = p * p * (3 - 2 * p);
+    const x0 = cam.W * 0.4, y0 = cam.H * 0.48, x = x0 - e * cam.W * 0.13, y = y0 + e * cam.H * 0.17;
+    ctx.globalAlpha = k > 0.85 ? (1 - k) / 0.15 : Math.min(1, k / 0.15);
+    ctx.setLineDash([8, 8]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.strokeStyle = '#2a1608'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(x, y, p > 0 && p < 1 ? 16 : 20, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.font = '700 18px Cinzel, Georgia, serif'; ctx.textAlign = 'center';
+    ctx.strokeText('Drag back, then let go', x0 - cam.W * 0.05, y0 + cam.H * 0.24);
+    ctx.fillText('Drag back, then let go', x0 - cam.W * 0.05, y0 + cam.H * 0.24);
+    ctx.globalAlpha = 1;
   }
 
   torches(ctx, gctx, w, now) {

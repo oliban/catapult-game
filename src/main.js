@@ -3,6 +3,7 @@ import { DT, MIN_SPEED, MAX_SPEED, AMMO } from './sim/defs.js';
 import { Match, campaignConfig, PLAYER, FOE } from './game/match.js';
 import { LEVELS } from './game/levels.js';
 import { View } from './game/view.js';
+import { conquestConfig } from './game/conquest.js';
 import { PIECES, placement } from './game/build.js';
 import { THEMES } from './render/themes.js';
 import { TEAM } from './render/sprites.js';
@@ -50,6 +51,7 @@ function banner(text) {
 function newMatch(cfg, theme, opts) {
   match?.dispose();
   match = new Match(cfg);
+  view.levelIndex = null;
   view.attach(match, theme, opts);
   paused = false;
   ended = false;
@@ -88,6 +90,7 @@ function mainMenu() {
     el('div', { class: 'title' }, 'KINGFALL'),
     el('div', { class: 'tagline' }, 'Two kings. One gorge. A great many boulders.'),
     button('Campaign', levelSelect, 'big'),
+    button('Conquest', () => startConquest(), 'big'),
     button('Duel the computer', () => duelSetup(false), 'big'),
     button('Two players', () => duelSetup(true), 'big'),
     button('Workshop', workshop, 'big ghost'),
@@ -134,6 +137,51 @@ function playLevel(i) {
   view.levelIndex = i;
   startHud(lv.name, lv.tip);
   banner(lv.name);
+}
+
+// ---------- conquest: castle after castle until the ammunition runs out ----------
+const THEME_ORDER = ['dawn', 'noon', 'sunset', 'dusk', 'night', 'snow', 'storm'];
+let run = null;
+const best = () => +(localStorage.getItem('kingfall.best') || 0);
+function startConquest(seed = 1 + ((Math.random() * 1e6) | 0)) {
+  run = { seed, round: 0, score: 0, ammo: { stone: 7, cluster: 1, fire: 1, bomb: 1, iron: 1 } };
+  siege();
+}
+function siege() {
+  mode = 'conquest';
+  setup = () => startConquest();
+  const theme = THEME_ORDER[run.round % THEME_ORDER.length];
+  newMatch(conquestConfig(run.round, { ...run.ammo }, run.seed), theme);
+  if (!(match.sides[PLAYER].ammo[match.sides[PLAYER].selected] > 0)) match.select(Object.keys(run.ammo).find((k) => run.ammo[k] > 0));
+  const title = `Conquest · Castle ${run.round + 1}`;
+  startHud(title, run.round === 0 ? 'Every fallen king pays in ammunition. How far can you march?' : 'Spare shots carry over. Shoot balloons for more.');
+  banner(`Castle ${run.round + 1}`);
+}
+// called once the dust has settled on a finished castle
+function conquestResult() {
+  const m = match;
+  run.score += m.score;
+  run.ammo = { ...m.sides[PLAYER].ammo };
+  if (m.winner === PLAYER) {
+    const special = ['cluster', 'fire', 'bomb', 'iron'][(Math.random() * 4) | 0];
+    const stones = m.sides[PLAYER].shots <= 1 ? 4 : 3;
+    run.ammo.stone += stones;
+    run.ammo[special] += 1;
+    run.round++;
+    sfx.win();
+    page('shade', el('h2', {}, `Castle ${run.round} has fallen`),
+      el('div', { class: 'tagline' }, `Spoils: +${stones} boulders, +1 ${AMMO[special].name.toLowerCase()}${m.sides[PLAYER].shots <= 1 ? ' (one-shot bonus)' : ''}`),
+      el('div', { class: 'tagline' }, `Score ${run.score.toLocaleString('en')}`),
+      el('div', { class: 'row' }, button('Retreat', mainMenu, 'ghost'), button('March on', siege, 'big')));
+    return;
+  }
+  const record = run.score > best();
+  if (record) localStorage.setItem('kingfall.best', String(run.score));
+  sfx.lose();
+  page('shade', el('h2', {}, 'The march ends'),
+    el('div', { class: 'tagline' }, `${run.round} castle${run.round === 1 ? '' : 's'} taken · score ${run.score.toLocaleString('en')}`),
+    el('div', { class: 'tagline' }, record ? 'A new record!' : `Record: ${best().toLocaleString('en')}`),
+    el('div', { class: 'row' }, button('Main menu', mainMenu, 'ghost'), button('March again', () => startConquest(), 'big')));
 }
 
 function duelSetup(two) {
@@ -272,7 +320,7 @@ function startHud(title, tip) {
   const side = (s, cls) => {
     const fill = el('b', { style: `background:${TEAM[s].main};width:100%` });
     const info = el('span', {});
-    const who = s === PLAYER ? (mode === 'versus' ? 'Blue' : 'You') : mode === 'duel' ? 'Computer' : mode === 'campaign' ? 'Red King' : 'Red';
+    const who = s === PLAYER ? (mode === 'versus' ? 'Blue' : 'You') : mode === 'duel' ? 'Computer' : mode === 'campaign' || mode === 'conquest' ? 'Red King' : 'Red';
     return { fill, info, node: el('div', { class: `side ${cls}` }, el('div', { class: 'who' }, el('span', {}, who), info), el('div', { class: 'bar' }, fill)) };
   };
   const left = side(PLAYER, 'left'), right = side(FOE, 'right');
@@ -306,7 +354,7 @@ function updateHud(dt) {
     ref.info.textContent = `${Math.ceil(hp)}%`;
   }
   const windText = w.wind ? `Wind ${w.wind > 0 ? '→' : '←'} ${Math.abs(w.wind).toFixed(1)}` : 'No wind';
-  const score = mode === 'campaign' ? ` · Score ${m.score.toLocaleString('en')}` : '';
+  const score = mode === 'campaign' ? ` · Score ${m.score.toLocaleString('en')}` : mode === 'conquest' ? ` · Score ${(run.score + m.score).toLocaleString('en')}` : '';
   const turn = mode === 'versus' || mode === 'duel' ? ` · ${m.turn === PLAYER ? (mode === 'duel' ? 'Your turn' : "Blue's turn") : mode === 'duel' ? 'Enemy turn' : "Red's turn"}` : '';
   hudRefs.sub.textContent = windText + score + turn;
 
@@ -340,6 +388,7 @@ function endScreen() {
   const m = match;
   const win = m.winner === PLAYER;
   const i = view.levelIndex;
+  if (mode === 'conquest') return conquestResult();
   if (mode === 'campaign') {
     const n = m.stars();
     if (win) { saveStars(LEVELS[i].id, n); sfx.win(); } else sfx.lose();
@@ -507,4 +556,4 @@ mainMenu();
 requestAnimationFrame(tick);
 
 // hooks for the automated playtests in tools/
-window.__kf = { get match() { return match; }, view, playLevel, playDuel, workshop, mainMenu, levelSelect, duel, THEMES };
+window.__kf = { get match() { return match; }, view, startConquest, playLevel, playDuel, workshop, mainMenu, levelSelect, duel, THEMES };

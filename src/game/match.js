@@ -22,6 +22,8 @@ export class Match {
         selected: Object.keys(c.ammo)[0],
       };
     }
+    cfg.build?.(this.world);
+    for (const [x, y, reward] of cfg.balloons || []) this.world.addBalloon(x, y, reward);
     this.world.settle(2);
     this.turn = PLAYER;
     this.phase = 'aim'; // build | aim | flight | over
@@ -66,6 +68,7 @@ export class Match {
   ability() { return this.phase === 'flight' && this.world.ability(this.shot); }
 
   _nextTurn() {
+    if (this.cfg.endless && this.hasKing(FOE) && !this.aliveKings(FOE)) return this._end(PLAYER);
     const other = -this.turn;
     // a side without a catapult (practice targets) never gets a turn
     if (this.ammoLeft(other) > 0) this.turn = other;
@@ -102,6 +105,11 @@ export class Match {
       const e = w.events[i];
       if (e.type === 'break' && Math.sign(e.x) === FOE) this.score += e.score;
       if (e.type === 'kingdown' && e.side === FOE) this.score += 5000;
+      if (e.type === 'balloon') {
+        const ammo = this.sides[e.side].ammo;
+        ammo[e.reward] = (ammo[e.reward] || 0) + 1;
+        if (e.side === PLAYER) this.score += 500;
+      }
     }
     this._checkKings();
     if (this.phase === 'flight') {
@@ -139,6 +147,7 @@ export function campaignConfig(lv) {
     gap: lv.gap,
     heights: lv.heights,
     obstacles: lv.obstacles,
+    balloons: lv.balloons,
     wind: lv.wind || 0,
     campaign: lv,
     sides: {

@@ -9,6 +9,8 @@ npm test         # headless physics and rules tests
 ```
 
 - **Campaign:** eight sieges with three-star scoring.
+- **Conquest:** an endless march through random castles, spoils and a high score.
+- Supply balloons over the gorge drop bonus ammunition when shot.
 - **Duel** the computer (three difficulties) or a friend, after fortifying your castle.
 - **Workshop:** build anything, then knock it down.
 - Five projectiles, each with a mid-flight trick (click or Space while it flies).

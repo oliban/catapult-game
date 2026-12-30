@@ -22,6 +22,7 @@ export class World {
     this.rw.integrationParameters.numSolverIterations = 8;
     this.eq = new RAPIER.EventQueue(true);
     this.objects = [];
+    this.balloons = [];
     this.byCollider = new Map();
     this.lastHit = new Map();
     this.events = [];
@@ -59,6 +60,21 @@ export class World {
       this._static(this.at(s, TOWN_W + 5), top + 8, 5, 30); // cliff behind the town
     }
     for (const o of this.obstacles) this._static(o.x, o.y, o.w / 2, o.h / 2);
+  }
+
+  // Supply balloons drift over the gorge; whoever shoots one down gets what it carries.
+  addBalloon(x, y, reward) { this.balloons.push({ x, y, y0: y, r: 1.3, reward, phase: this.rand() * 7 }); }
+
+  _balloons() {
+    for (const b of this.balloons) {
+      b.y = b.y0 + Math.sin(this.time * 0.9 + b.phase) * 1.2;
+      for (const s of this.objects) {
+        if (b.popped || s.gone || s.type !== 'shot' || Math.hypot(s.x - b.x, s.y - b.y) > b.r + s.r) continue;
+        b.popped = true;
+        this.events.push({ type: 'balloon', x: b.x, y: b.y, reward: b.reward, side: s.side });
+      }
+    }
+    if (this.balloons.some((b) => b.popped)) this.balloons = this.balloons.filter((b) => !b.popped);
   }
 
   // True when the point is inside the ground or a fixed obstacle.
@@ -259,6 +275,7 @@ export class World {
     for (const s of bursts) if (!s.gone) this._burst(s);
 
     this._fire();
+    this._balloons();
 
     const broken = [];
     for (const o of this.objects) {
