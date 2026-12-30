@@ -69,6 +69,7 @@ export class Match {
 
   _nextTurn() {
     if (this.cfg.endless && this.hasKing(FOE) && !this.aliveKings(FOE)) return this._end(PLAYER);
+    if (this.cfg.campaign && this.ammoLeft(PLAYER) <= 0) return this._end(FOE);
     const other = -this.turn;
     // a side without a catapult (practice targets) never gets a turn
     if (this.ammoLeft(other) > 0) this.turn = other;

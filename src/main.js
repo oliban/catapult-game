@@ -331,7 +331,7 @@ function startHud(title, tip) {
     el('div', { class: 'top' }, left.node,
       el('div', { class: 'mid' }, el('div', { class: 'lv' }, title), sub,
         el('div', { class: 'tools' },
-          button('⏸', pauseMenu, 'small ghost'), button('↻', () => setup(), 'small ghost'),
+          button('⏸', pauseMenu, 'small ghost'), mode === 'conquest' ? null : button('↻', () => setup(), 'small ghost'),
           mode === 'workshop' ? button('Build', rebuild, 'small ghost') : null)),
       right.node),
     tipEl, ammo,
@@ -374,11 +374,11 @@ function pickAmmo(k) {
 }
 
 function pauseMenu() {
-  if (mode === 'menu' || build) return;
+  if (mode === 'menu' || build || ended) return;
   paused = true;
   page('shade', el('h2', {}, 'Paused'),
     button('Resume', resume, 'big'),
-    button('Restart', () => setup(), 'big ghost'),
+    button(mode === 'conquest' ? 'Abandon and start over' : 'Restart', () => setup(), 'big ghost'),
     button('Main menu', mainMenu, 'big ghost'),
     muteButton());
 }
@@ -499,7 +499,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (paused) return;
-  if (k === 'r' || k === 'R') setup();
+  if ((k === 'r' || k === 'R') && mode !== 'conquest') setup(); // too easy to throw away a long march by accident
   if (k === 'b' || k === 'B') rebuild();
   if (k >= '1' && k <= '9') { const kind = Object.keys(match.sides[match.turn].ammo)[+k - 1]; if (kind && humanTurn()) pickAmmo(kind); }
   if (k === ' ' || k === 'Enter') {
