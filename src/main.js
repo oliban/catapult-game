@@ -50,6 +50,7 @@ function start(cfg) {
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
   particles = []; trail = []; texts = []; fires = []; scorch = []; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
+  spawnFolk();
   blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
   tut = cfg.tutorial ? 0 : -1; tutT = 0; ME = -1; turnT = TURN;
   fit();
@@ -434,7 +435,15 @@ function drawObject(o, held) {
   else if (k.pts) drawPoly(k.pts, k.r, o.seed);
   else if (o.kind === 'barrel' || o.kind === 'keg') drawBarrel(k.r, o.kind === 'keg');
   else if (o.kind === 'wedge') drawWedge(k.hx, k.hy, o.seed);
-  else drawWood(k.hx, k.hy, o.seed, k.lips);
+  else {
+    drawWood(k.hx, k.hy, o.seed, k.lips);
+    if (o.cup) { // the cradle that holds the shot
+      const x0 = o.cup * (k.hx - 1.15), x1 = o.cup * (k.hx - 0.02);
+      ctx.fillStyle = '#6b4423'; ctx.fillRect(Math.min(x0, x0 + o.cup * 0.12), -k.hy - 0.26, 0.12, 0.28); ctx.strokeRect(Math.min(x0, x0 + o.cup * 0.12), -k.hy - 0.26, 0.12, 0.28);
+      ctx.fillStyle = 'rgba(60,36,14,.35)'; ctx.fillRect(Math.min(x0, x1), -k.hy - 0.05, Math.abs(x1 - x0), 0.05);
+      ctx.fillStyle = '#4b4b52'; ctx.fillRect(Math.min(x0, x1), -k.hy + 0.02, Math.abs(x1 - x0), 0.05);
+    }
+  }
   const wear = k.tough ? o.dmg / k.tough : 0;
   if (wear > 0.2) { // cracks that grow as the part soaks up hits
     const ex = (k.r || k.hx) * 0.85, ey = (k.r || k.hy) * 0.85, n = wear > 0.75 ? 3 : wear > 0.45 ? 2 : 1;
@@ -489,7 +498,7 @@ function handleEvents() {
       for (let i = 0; i < 3; i++) part('smoke', ev.x, ev.y, rnd(1, -1), rnd(1.5, 0.4), { g: -1, decay: 0.6, size: 0.4 });
       shake = Math.max(shake, 0.15); sfx(wood ? 'wood' : 'stone', { ...p, power: 0.6 });
     } else if (ev.type === 'splash') { burst(ev.x, ev.y, 14, 'water', 7); sfx('splash', p); if (Math.random() < 0.3) quip(Math.random() < 0.5 ? 1 : -1, ['Splash!', 'Fish food.', 'Into the drink!', 'Missed!']); }
-    else if (ev.type === 'boom') { fx('boom', ev.x, ev.y); fires.push({ x: ev.x, y: Math.max(0.1, ev.y - 0.4), t: 7 }); if (ev.y < 3 && Math.abs(ev.x) > gap / 2) scorch.push({ x: ev.x, r: 2.6 }); quip(Math.sign(ev.x) || 1, ['My roof!', 'Fire! FIRE!', 'Who lit that?!', 'Not the powder!']); shake = 0.9; flash = Math.max(flash, 0.35); sfx('boom', { ...p, power: 1 }); }
+    else if (ev.type === 'boom') { fx('boom', ev.x, ev.y); fires.push({ x: ev.x, y: Math.max(0.1, ev.y - 0.4), t: 7 }); stirFolk('panic', 0, ev.x); if (ev.y < 3 && Math.abs(ev.x) > gap / 2) scorch.push({ x: ev.x, r: 2.6 }); quip(Math.sign(ev.x) || 1, ['My roof!', 'Fire! FIRE!', 'Who lit that?!', 'Not the powder!']); shake = 0.9; flash = Math.max(flash, 0.35); sfx('boom', { ...p, power: 1 }); }
     else if (ev.type === 'poof') fx('poof', ev.x, ev.y);
     else if (ev.type === 'launch') {
       if (!AMMO.includes(ev.obj.kind) || Math.abs(ev.obj.vx) < 5) continue;
@@ -497,7 +506,7 @@ function handleEvents() {
       if (G.mode === 'attract' || ev.side === ME || !hold()) { shot = ev.obj; shotT = now; }
       if (ev.side === ME && phase === 'play' && now - (stats.lastShot || -9) > 1) { stats.shots++; stats.lastShot = now; }
     } else if (ev.type === 'hurt') {
-      burst(ev.x, ev.y + 0.5, 10, 'star', 4);
+      burst(ev.x, ev.y + 0.5, 10, 'star', 4); stirFolk('cheer', -ev.side); stirFolk('panic', 0, ev.x);
       const dmg = Math.round(ev.power);
       if (dmg >= 1) float('-' + Math.min(dmg, 999), ev.x, ev.y + 1.2, ev.side === ME ? '#ff6a5a' : '#ffd34d', dmg > 30 ? 1.5 : 1);
       sfx('hurt', { ...p, power: clamp(ev.power / 60, 0.3, 1) });
@@ -510,6 +519,7 @@ function handleEvents() {
         if (ev.side === ME && k.hp < 35 && k.hp > 0 && !k.warned) { k.warned = true; sfx('bell'); banner('Your king is in danger!', 1500); }
       }
     } else if (ev.type === 'dead') {
+      stirFolk('cheer', -ev.side); for (const f of folk) if (f.s === -ev.side) f.t = 6;
       for (let i = 0; i < 3; i++) part('crown', ev.x, ev.y + 0.7, rnd(2, -2), rnd(9, 6), { decay: 0.25, size: 0.3, g: 15 });
       if (G.mode === 'sandbox') { banner(`The ${TEAM[ev.side].name} king has fallen!`, 2500); continue; }
       if (phase === 'play' || G.mode === 'attract') {
@@ -704,6 +714,46 @@ function quip(side, lines) {
   if (!k || k.dead || k.gone || now - quipT < 2.2 || G.mode === 'attract') return;
   quipT = now; texts.push({ text: lines[Math.floor(Math.random() * lines.length)], x: k.x, y: k.y + 1.5, life: 1, bubble: true, size: 1 });
 }
+// ---------- townsfolk: scenery with opinions ----------
+let folk = [];
+function spawnFolk() {
+  folk = [];
+  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) folk.push({ s, x: s * (gap / 2 + 2.5 + rnd(11)), tx: null, mood: 'idle', t: rnd(3), seed: rnd(100), hat: i % 3 });
+}
+function stirFolk(kind, side, x) {
+  for (const f of folk) {
+    if (kind === 'cheer' && f.s === side) { f.mood = 'cheer'; f.t = 1.6 + rnd(1.2); f.tx = null; }
+    if (kind === 'panic' && Math.abs(f.x - x) < 7) { f.mood = 'panic'; f.t = 2.5; f.tx = clamp(f.x + Math.sign(f.x - x || 1) * (4 + rnd(4)), Math.min(f.s * (gap / 2 + 1.5), f.s * (gap / 2 + TOWN_W - 1)), Math.max(f.s * (gap / 2 + 1.5), f.s * (gap / 2 + TOWN_W - 1))); }
+  }
+}
+function updateFolk(dt) {
+  for (const f of folk) {
+    f.t -= dt;
+    if (f.mood !== 'idle' && f.t <= 0) { f.mood = 'idle'; f.tx = null; f.t = rnd(2); }
+    if (f.mood === 'idle' && f.tx === null && f.t <= 0) f.tx = f.s * (gap / 2 + 2 + rnd(12));
+    if (f.tx !== null && f.mood !== 'cheer') {
+      const d = f.tx - f.x, sp = f.mood === 'panic' ? 4.5 : 1.1;
+      if (Math.abs(d) < 0.1) { f.tx = null; if (f.mood === 'idle') f.t = 1 + rnd(4); } else { f.x += Math.sign(d) * sp * dt; f.dir = Math.sign(d); }
+    }
+  }
+}
+function drawFolk() {
+  for (const f of folk) {
+    const t = TEAM[f.s], moving = f.tx !== null && f.mood !== 'cheer', run = f.mood === 'panic';
+    const sw = moving ? Math.sin(now * (run ? 22 : 9) + f.seed) : 0, hop = f.mood === 'cheer' ? Math.abs(Math.sin(now * 9 + f.seed)) * 0.22 : 0, up = f.mood === 'cheer' || run;
+    ctx.save(); ctx.translate(f.x, hop); ctx.scale(1.35, 1.35); ctx.lineCap = 'round';
+    ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 0.07;
+    ctx.beginPath(); ctx.moveTo(-0.05, 0.3); ctx.lineTo(-0.05 + sw * 0.13, 0); ctx.moveTo(0.05, 0.3); ctx.lineTo(0.05 - sw * 0.13, 0); ctx.stroke();
+    ctx.strokeStyle = '#e8b98f'; ctx.lineWidth = 0.055; // arms
+    ctx.beginPath(); ctx.moveTo(-0.11, 0.55); ctx.lineTo(-0.22, up ? 0.82 + Math.sin(now * 14 + f.seed) * 0.05 : 0.36); ctx.moveTo(0.11, 0.55); ctx.lineTo(0.22, up ? 0.82 - Math.sin(now * 14 + f.seed) * 0.05 : 0.36); ctx.stroke();
+    ctx.fillStyle = t.main; ctx.strokeStyle = '#3a2a1c'; ctx.lineWidth = 0.03;
+    ctx.beginPath(); ctx.roundRect(-0.12, 0.27, 0.24, 0.34, 0.05); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f0c9a0'; ctx.beginPath(); ctx.arc(0, 0.72, 0.11, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = f.hat === 0 ? '#7a5a36' : f.hat === 1 ? t.dark : '#8f8f96';
+    ctx.beginPath(); if (f.hat === 2) ctx.arc(0, 0.75, 0.12, 0, Math.PI); else { ctx.moveTo(-0.15, 0.79); ctx.lineTo(0, 0.95); ctx.lineTo(0.15, 0.79); } ctx.fill();
+    ctx.restore(); ctx.lineCap = 'butt';
+  }
+}
 function drawAxles() {
   for (const s of [-1, 1]) { const L = sim.lever[s]; if (!L) continue; ctx.fillStyle = '#3b3b40'; ctx.beginPath(); ctx.arc(L.px, L.py, 0.17, 0, 7); ctx.fill(); ctx.fillStyle = '#9a9aa2'; ctx.beginPath(); ctx.arc(L.px, L.py, 0.07, 0, 7); ctx.fill(); }
 }
@@ -879,6 +929,7 @@ function update(dt) {
   fires = fires.filter((f) => f.t > 0);
   if (acc > DT * 8) acc = 0;
   handleEvents();
+  updateFolk(dt * ts);
   updateAim();
   tutorial(dt);
   if (hintTimer > 0 && (hintTimer -= dt) <= 0) $('hint').classList.remove('on');
@@ -934,6 +985,7 @@ function render() {
   drawTerrain();
   drawGorge();
   drawProps();
+  drawFolk();
   drawShadows();
   drawTrail();
   const held = Object.values(sim.hands).filter(Boolean).map((h) => h.obj);
