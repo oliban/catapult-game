@@ -2,7 +2,7 @@
 import { initPhysics, Sim, DT, TOWN_W, GORGE_DEPTH, WALL_H, REACH_H, AMMO, PIVOT_H } from './sim.js';
 import { Gunner } from './ai.js';
 import { LEVELS, AI_LEVELS, SKIES } from './levels.js';
-import { initAudio, sfx, music, setMuted, isMuted, setTimeScale } from './audio.js';
+import { initAudio, sfx, music, setMuted, isMuted, setTimeScale, setMusicOn, isMusicOn } from './audio.js';
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -49,6 +49,7 @@ function start(cfg) {
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
   particles = []; trail = []; texts = []; fires = []; scorch = []; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
+  blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
   tut = cfg.tutorial ? 0 : -1; tutT = 0;
   fit();
   if (cfg.mode === 'attract') { phase = 'menu'; attractT = 0; }
@@ -98,7 +99,9 @@ function ui() {
   if (!playing || phase === 'result') $('hint').classList.remove('on');
   $('lvl').textContent = G.mode === 'campaign' ? `${G.id}. ${G.name}` : G.name || '';
   $('foe').textContent = G.ai ? `Red King · ${AI_LEVELS[G.ai].name}` : 'Red King';
-  $('mute').textContent = isMuted() ? 'Sound off' : 'Sound on';
+  $('mute').innerHTML = (isMuted() ? 'Sound off' : 'Sound on') + ' <kbd>M</kbd>';
+  $('tune').innerHTML = (isMusicOn() ? 'Music on' : 'Music off') + ' <kbd>N</kbd>';
+  for (const el of document.querySelectorAll('.mtune')) el.textContent = isMusicOn() ? 'Music: on' : 'Music: off';
 }
 function buildMenus() {
   const total = LEVELS.reduce((n, l) => n + (save.stars[l.id] || 0), 0);
@@ -129,11 +132,22 @@ document.addEventListener('click', (e) => {
   else if (a === 'pause' || a === 'resume') togglePause();
   else if (a === 'fit') fit();
   else if (a === 'mute') { setMuted(!isMuted()); ui(); }
+  else if (a === 'tune') { setMusicOn(!isMusicOn()); ui(); }
 });
 document.addEventListener('pointerover', (e) => { if (e.target.closest && e.target.closest('button')) sfx('hover'); });
 function togglePause() { if (G.mode === 'attract' || phase === 'result') return; paused = !paused; ui(); }
 
 // ---------- input ----------
+// What the cursor would pick up: the object under it, or failing that the nearest loose one close by.
+function under(p, side, king) {
+  const hit = sim.pick(p.x, p.y);
+  const ok = (o) => !o.pinned && !o.gone && !sim.held(o) && Math.abs(o.x) > gap / 2 && (!side || Math.sign(o.x) === side) && (king || o.kind !== 'king');
+  if (hit && ok(hit.obj)) return hit.obj;
+  let best = null, bd = 0.75;
+  for (const o of sim.objects) { if (!ok(o)) continue; const d = Math.hypot(o.x - p.x, o.y - p.y) - (o.k.r || Math.min(o.k.hx, o.k.hy)); if (d < bd) { bd = d; best = o; } }
+  return best;
+}
+let hover = null;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   initAudio();
@@ -142,16 +156,19 @@ canvas.addEventListener('pointerdown', (e) => {
   mouse.x = e.clientX; mouse.y = e.clientY;
   const p = toWorld(e.clientX, e.clientY);
   const sandbox = G.mode === 'sandbox';
-  if (e.button === 0 && phase === 'play' && sim.grab(p.x, p.y, sandbox ? 0 : ME, sandbox)) { mouse.mode = 'obj'; mouse.side = sandbox ? Math.sign(p.x) : ME; canvas.style.cursor = 'grabbing'; sfx('grab'); }
+  const o = e.button === 0 && phase === 'play' && under(p, sandbox ? 0 : ME, sandbox);
+  if (o && (sim.grab(p.x, p.y, sandbox ? 0 : ME, sandbox) || sim.grabObj(o))) { mouse.mode = 'obj'; mouse.side = sandbox ? Math.sign(p.x) : ME; canvas.style.cursor = 'grabbing'; sfx('grab'); }
   else mouse.mode = 'pan';
 });
 canvas.addEventListener('pointermove', (e) => {
   if (mouse.mode === 'pan') { view.x -= (e.clientX - mouse.x) / cam.z; view.y += (e.clientY - mouse.y) / cam.z; cam.x = view.x; cam.y = view.y; shot = null; }
   mouse.x = e.clientX; mouse.y = e.clientY;
+  hover = !mouse.mode && sim && phase === 'play' && G.mode !== 'attract' ? under(toWorld(mouse.x, mouse.y), G.mode === 'sandbox' ? 0 : ME, G.mode === 'sandbox') : null;
+  if (!mouse.mode) canvas.style.cursor = hover ? 'grab' : 'default';
 });
 const endDrag = () => {
   if (mouse.mode === 'obj' && sim) { sim.release(mouse.side); sfx('drop'); }
-  mouse.mode = null; canvas.style.cursor = 'grab';
+  mouse.mode = null; canvas.style.cursor = 'default';
 };
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
@@ -170,6 +187,7 @@ addEventListener('keydown', (e) => {
   if (k === 'f' || k === ' ') fit();
   if (k === 'p' || k === 'escape') togglePause();
   if (k === 'm') { setMuted(!isMuted()); ui(); }
+  if (k === 'n') { setMusicOn(!isMusicOn()); ui(); }
   if (k === '1') { view.z = W / (TOWN_W + 8); view.x = -(gap / 2 + TOWN_W / 2 - 1); view.y = (0.2 * H) / view.z; }
 });
 addEventListener('keyup', (e) => { if ('qead'.includes(e.key.toLowerCase())) mouse.spin = 0; });
@@ -187,6 +205,7 @@ function supply(dt) {
     let o = null;
     if (mine('boulder') < 2) o = sim.spawn('boulder', at(11.6 + rnd(1.4)), 1.3);
     else if (mine('rock') < 5) o = sim.spawn('rock', at(8.3 + rnd(2)), 1.5);
+    else if (mine('block') + mine('halfblock') / 2 < (blocks0[s] || 0) - 1 && mine('block') < 14) o = sim.spawn('block', at(13.2 + rnd(0.6)), 1.2 + rnd(1)); // masonry to rebuild with
     if (o) { fx('poof', o.x, o.y); if (s === ME) sfx('supply', { pan: pan(o.x), power: 0.4 }); }
   }
   if (G.kegs) {
@@ -552,7 +571,7 @@ function drawSky() {
 }
 
 const TORCH = [2.0, 13.75], CASTLE = 0.78;
-let fires = [], scorch = [], hitStop = 0, quipT = 0;
+let fires = [], scorch = [], hitStop = 0, quipT = 0, blocks0 = {};
 const WINDOWS = [[-0.4, 12], [-2.6, 8.5], [1.8, 8.5], [-12.4, 8.5], [11.6, 8.5], [-8, 3.5], [6.5, 3.5]];
 function drawLights() { // drawn after the ambient tint so they glow
   ctx.globalCompositeOperation = 'lighter';
@@ -727,6 +746,14 @@ function drawGuides() {
     const o = want && sim.objects.filter((q) => q.kind === want && q.x < -gap / 2).sort((p, q) => Math.abs(p.x - sp.arm.x) - Math.abs(q.x - sp.arm.x))[0];
     if (o) ring(o.x, o.y, (o.k.r || 0.3) + 0.3);
   }
+  for (const g of gunners) { // where the enemy's shot is about to land
+    const a = g.lastAim;
+    if (!a || g.side === ME || sim.time - a.t > 3.2 || a.x > -gap / 2) continue;
+    const k = (sim.time - a.t) / 3.2, r = 1.5 - k * 0.9;
+    ctx.strokeStyle = `rgba(255,70,50,${0.9 - k * 0.5})`; ctx.lineWidth = 0.1; ctx.setLineDash([0.3, 0.2]); ctx.lineDashOffset = now * 2;
+    ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = `rgba(255,70,50,${0.9 - k * 0.5})`; ctx.beginPath(); ctx.moveTo(a.x - 0.28, a.y + r + 0.9); ctx.lineTo(a.x + 0.28, a.y + r + 0.9); ctx.lineTo(a.x, a.y + r + 0.3); ctx.fill();
+  }
   if (aim && h) { // where the shot will land
     const p = aim.path, onTown = aim.x > gap / 2 && aim.y > -1;
     for (let i = 0; i < p.length; i += 2) {
@@ -886,6 +913,7 @@ function render() {
   for (const o of sim.objects) if (!held.includes(o)) drawObject(o, false);
   drawAxles();
   for (const o of held) if (!o.gone) drawObject(o, true);
+  if (hover && !hover.gone && !mouse.mode && !sim.held(hover)) { ctx.strokeStyle = 'rgba(255,245,170,.95)'; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.arc(hover.x, hover.y, (hover.k.r || Math.hypot(hover.k.hx, hover.k.hy)) + 0.14, 0, 7); ctx.stroke(); }
   drawParticles();
   if (P.amb) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = P.amb; ctx.fillRect(cam.x - W / cam.z, cam.y - H / cam.z, (2 * W) / cam.z, (2 * H) / cam.z); ctx.globalCompositeOperation = 'source-over'; }
   drawLights();

@@ -826,3 +826,11 @@ export function setTimeScale(s) {
     if (ctx && slowLP) slowLP.frequency.setTargetAtTime(slowLPFreq(), ctx.currentTime, 0.08);
   } catch (e) { /* ignore */ }
 }
+
+// Music on its own switch, independent of sound effects.
+let musicOn = true;
+export function setMusicOn(on) {
+  musicOn = !!on;
+  if (ctx && musicBus) { const t = ctx.currentTime; musicBus.gain.cancelScheduledValues(t); musicBus.gain.setTargetAtTime(musicOn ? MUSIC_LEVEL : 0, t, 0.15); }
+}
+export function isMusicOn() { return musicOn; }

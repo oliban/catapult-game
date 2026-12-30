@@ -29,7 +29,8 @@ export class Gunner {
 
   update(dt) {
     const sim = this.sim, s = this.side;
-    this.stateT += dt;
+    this.stateT += dt; this.idle = (this.idle || 0) + dt;
+    if (this.idle > 35) { this.idle = 0; this.fails = 2; this.cands = null; if (this.gh) { this.gh.cancel(); this.gh = null; } this.drop(); this.go('check', 0.5); return; }
     if (this.timer > 0) { this.timer -= dt; return; }
     if (this.stateT > 14 && this.state !== 'aim') { this.drop(); this.fails++; this.go('check', 0.5); return; }
     const think = this.skill.think * (0.7 + Math.random() * 0.6);
@@ -40,9 +41,15 @@ export class Gunner {
         const weight = sim.objects.find((o) => this.mine(o) && o.mass > 90 && sp && Math.abs(o.x - sp.strike.x) < 1.6 && o.y < 2.2);
         if (weight) { sim.grabObj(weight); this.way = [[weight.x, 2.6], [this.at(11 + Math.random() * 2), 2.6], [this.at(11 + Math.random() * 2), 0.9, 0.8]]; this.go2('carry', 'check', 1.2); break; }
         if (!sp) { this.go('check', 2); break; }
+        if (this.fails >= 2) { // something is in the way: carry junk off the catapult
+          this.fails = 0;
+          const junk = sim.objects.find((o) => this.mine(o) && !o.pinned && o.kind !== 'king' && Math.abs(o.x - sp.arm.x) < 2.7 && o.y < 3 && !sim.loaded(s).includes(o));
+          if (junk && sim.grabObj(junk)) { this.way = [[junk.x, 3], [this.at(10.5 + Math.random() * 2.5), 3], [this.at(10.5 + Math.random() * 2.5), 1, 0.8]]; this.go2('carry', 'check', 0.8); break; }
+        }
         const ammo = sim.loaded(s);
         if (!ammo.length) { this.go('load', think * 0.5); break; }
-        if (ammo.some((o) => Math.hypot(o.vx, o.vy) > 0.15) || Math.abs(sp.arm.body.angvel()) > 0.05) { this.go('check', 0.3); break; }
+        this.unsettled = ammo.some((o) => Math.hypot(o.vx, o.vy) > 0.15) || Math.abs(sp.arm.body.angvel()) > 0.05 ? (this.unsettled || 0) + 1 : 0;
+        if (this.unsettled && this.unsettled < 10) { this.go('check', 0.3); break; } // wait for the arm to settle, but not for ever
         this.go('aim', think * 0.5);
         break;
       }
@@ -69,7 +76,7 @@ export class Gunner {
           if (!this.gh.step(260)) break;
           const r = this.gh.result; this.gh = null;
           const tol = 0.6 + this.skill.sigma * 0.35, max = this.skill.sigma < 2 ? 8 : this.skill.sigma < 5 ? 4 : 2;
-          if ((r && Math.abs(r.x - this.tx) < tol) || ++this.tries > max) { this.drop(); this.shots++; this.fails = 0; this.go('check', 2.6 + think); break; }
+          if ((r && Math.abs(r.x - this.tx) < tol) || ++this.tries > max) { this.drop(); this.shots++; this.fails = 0; this.idle = 0; this.lastAim = r ? { x: r.x, y: r.y, t: sim.time } : null; this.go('check', 2.6 + think); break; }
           const short = !r || (r.x - this.tx) * s > 0, w = this.way[0] || this.last;
           if (this.wasShort !== undefined && this.wasShort !== short) this.nudge = Math.max(0.12, this.nudge * 0.5); // overshot the target: take smaller steps
           this.wasShort = short;

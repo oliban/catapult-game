@@ -2,7 +2,7 @@
 import RAPIER from '../node_modules/@dimforge/rapier2d-compat/dist/rapier.mjs';
 
 export const DT = 1 / 120;
-export const IMPACT_SCALE = 6; // multiplies the damage every impact does to parts
+export const IMPACT_SCALE = 10; // multiplies the damage every impact does to parts
 export const KING_DMG_PER_KJ = 28;
 export const GROUND_SOFT = 0.3; // share of a fall's energy that hurts the falling part (soft ground takes the rest)
 export const OVERKILL = 0.7;
@@ -236,7 +236,7 @@ export class Sim {
   }
   grabObj(o, lx = 0, ly = 0) {
     const s = Math.sign(o.x);
-    if (o.gone || this.held(o) || Math.abs(o.x) < this.gap / 2) return null;
+    if (o.gone || o.pinned || this.held(o) || Math.abs(o.x) < this.gap / 2) return null;
     this.hands[s] = { obj: o, lx, ly, tx: o.x, ty: o.y, spin: 0, side: s };
     return o;
   }

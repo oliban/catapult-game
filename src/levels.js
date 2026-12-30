@@ -5,14 +5,14 @@ export const LEVELS = [
   { id: 3, name: 'Powder and Smoke', blurb: 'Powder kegs arrive. Handle with care.', gap: 15, sky: 'sunset', fort: 'keep', mine: 'hut', ai: 'medium', aiDelay: 8, kegs: 1, par: 180 },
   { id: 4, name: 'The High Seat', blurb: 'Their king watches from a tower. Topple it.', gap: 17, sky: 'dusk', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 6, kegs: 1, par: 200 },
   { id: 5, name: 'Night Raid', blurb: 'A sharp-eyed gunner strikes by moonlight.', gap: 16, sky: 'night', fort: 'keep', mine: 'keep', ai: 'hard', aiDelay: 5, kegs: 2, par: 200 },
-  { id: 6, name: 'The Iron King', blurb: 'A bunker, a storm, and a king who will not fall.', gap: 20, sky: 'storm', fort: 'bunker', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 2, hp: 150, par: 260 },
+  { id: 6, name: 'The Iron King', blurb: 'A bunker, a storm, and a king who will not fall.', gap: 20, sky: 'storm', fort: 'bunker', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 2, hp: 130, par: 260 },
 ];
 
 // sigma: aiming error in metres. think: pause between actions in seconds.
 export const AI_LEVELS = {
   easy: { name: 'Squire', sigma: 9, think: 3.2 },
   medium: { name: 'Knight', sigma: 4, think: 1.6 },
-  hard: { name: 'Warlord', sigma: 1.4, think: 0.7 },
+  hard: { name: 'Warlord', sigma: 2, think: 0.8 },
 };
 
 // sky: gradient stops top to bottom. amb: colour multiplied over the world. hills: far to near.

@@ -49,7 +49,7 @@
   .tag { font-style: italic; font-size: 19px; margin: -4px 0 12px; text-shadow: 0 2px 6px #000; }
   .col { display: flex; flex-direction: column; gap: 11px; min-width: 260px; }
   .col button { font-size: 18px; padding: 10px 20px; }
-  .foot { position: absolute; bottom: 14px; font-size: 12px; opacity: .65; }
+  .foot { position: absolute; bottom: 14px; font-size: 12px; opacity: .8; }
   .sheet { background: linear-gradient(#f6ebcf, #e2cf9f); color: var(--ink); border: 3px solid #6b4a22; border-radius: 14px; padding: 22px 34px; box-shadow: 0 0 0 5px rgba(0,0,0,.25), 0 20px 60px rgba(0,0,0,.7); max-width: min(880px, 92vw); text-align: center; animation: drop .5s cubic-bezier(.2, 1.4, .4, 1); }
   @keyframes drop { from { transform: translateY(-40px) scale(.9); opacity: 0; } }
   .sheet h1, .sheet h2 { font-family: var(--title); margin: 0 0 8px; color: #5a2f0c; } .sheet h1 { font-size: 46px; }
@@ -82,7 +82,7 @@
   <div class="card red"><div class="crest">♚</div><div><div class="nm"><span id="foe">Red King</span><span id="hpRn">100</span></div><div class="bar"><i id="hpR"></i></div></div></div>
 </div>
 <div id="tools" class="hide">
-  <button data-a="pause">Pause <kbd>P</kbd></button><button data-a="fit">Fit view <kbd>F</kbd></button><button data-a="mute" id="mute">Sound on</button><button data-a="menu">Quit</button>
+  <button data-a="pause">Pause <kbd>P</kbd></button><button data-a="fit">Fit view <kbd>F</kbd></button><button data-a="mute" id="mute">Sound on</button><button data-a="tune" id="tune">Music on</button><button data-a="menu">Quit</button>
 </div>
 <div id="sandbox" class="hide">
   <span>Add to the town in view:</span>
@@ -101,7 +101,7 @@
     <button data-a="sandbox">Sandbox</button>
     <button data-a="howto">How to play</button>
   </div>
-  <div class="foot">Drag with the mouse · scroll to zoom · <kbd>M</kbd> mutes</div>
+  <div class="foot">Drag with the mouse · scroll to zoom · <kbd>M</kbd> mutes everything · <kbd>N</kbd> music only &nbsp; <button data-a="tune" class="mtune" style="font-size:12px;padding:2px 8px">Music: on</button></div>
 </div>
 <div id="levels" class="screen hide"><div class="sheet"><h2>Campaign <small id="total"></small></h2><div id="levelgrid"></div><div class="row"><button data-a="back">Back</button></div></div></div>
 <div id="skirmish" class="screen hide"><div class="sheet"><h2>Skirmish</h2><p>A random gorge at a random hour. Choose your rival.</p>
@@ -113,7 +113,7 @@
   <li><b>Aim:</b> a higher drop throws further. So does dropping the boulder a little closer to the pivot.</li>
   <li><b>Reload:</b> lift the boulder off again and the arm swings back.</li>
   <li>Powder kegs explode on a hard knock, wherever that happens. Fresh rocks arrive every few seconds.</li>
-  <li>Rebuild your hut with spare blocks and planks while the enemy reloads. <kbd>Q</kbd>/<kbd>E</kbd> rotate what you hold.</li>
+  <li>A red ring warns where an enemy shot will land. Fresh stone blocks arrive when your walls are broken: rebuild between shots. <kbd>Q</kbd>/<kbd>E</kbd> rotate what you hold.</li>
   <li>The first king to fall loses. Three stars for a quick win with a healthy king.</li></ul>
   <div class="row"><button data-a="back">Back</button></div></div></div>
 <div id="pause" class="screen hide"><div class="sheet"><h1>Paused</h1><div class="row"><button class="big" data-a="resume">Resume</button><button data-a="retry">Restart</button><button data-a="menu">Menu</button></div></div></div>
