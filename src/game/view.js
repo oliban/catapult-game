@@ -61,10 +61,10 @@ export class View {
   // ---------- camera ----------
   bounds() {
     const w = this.match.world;
-    let x0 = w.launchPoint(PLAYER).x - 5, x1 = w.launchPoint(FOE).x + 5, top = 13;
+    let x0 = w.launchPoint(PLAYER).x - 3.5, x1 = w.launchPoint(FOE).x + 3.5, top = 12;
     for (const o of w.objects) {
       if (o.type === 'shot') continue;
-      x0 = Math.min(x0, o.x - 2.5); x1 = Math.max(x1, o.x + 2.5);
+      x0 = Math.min(x0, o.x - 1.6); x1 = Math.max(x1, o.x + 1.6);
       top = Math.max(top, o.y - w.ground(Math.sign(o.x) || 1) + 4);
     }
     return { x0, x1, top };
@@ -278,7 +278,7 @@ export class View {
         const mood = near || hurt || o.hp < 40 ? 'scared' : m.turn === o.side && m.phase === 'flight' ? 'smug' : 'calm';
         const s = near || shots[0];
         const lx = s ? clamp((s.x - o.x) / 8, -1, 1) : -o.side * 0.6, ly = s ? clamp((o.y - s.y) / 8, -1, 1) : 0;
-        ctx.scale(1.08, 1.08);
+        ctx.translate(0, -0.14); ctx.scale(1.18, 1.18);
         drawKing(ctx, o, now, mood, lx, ly);
       }
       if (w.drag?.obj === o) { ctx.strokeStyle = '#fff3a0'; ctx.lineWidth = 0.1; ctx.strokeRect(-o.w / 2, -o.h / 2, o.w, o.h); }
@@ -357,6 +357,7 @@ export class View {
     ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.strokeStyle = '#2a1608'; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(x, y, p > 0 && p < 1 ? 16 : 20, 0, TAU); ctx.fill(); ctx.stroke();
     ctx.font = '700 18px Cinzel, Georgia, serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = 6; ctx.lineJoin = 'round';
     ctx.strokeText('Drag back, then let go', x0 - cam.W * 0.05, y0 + cam.H * 0.24);
     ctx.fillText('Drag back, then let go', x0 - cam.W * 0.05, y0 + cam.H * 0.24);
     ctx.globalAlpha = 1;

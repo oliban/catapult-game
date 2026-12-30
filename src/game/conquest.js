@@ -33,7 +33,7 @@ export function raise(world, side, round, rand) {
 
 export function conquestConfig(round, ammo, seed) {
   const rand = seeded(seed * 31 + round * 977);
-  const gap = 28 + Math.min(20, round * 2.5) + Math.floor(rand() * 5);
+  const gap = 22 + Math.min(18, round * 2.2) + Math.floor(rand() * 5);
   const rise = round < 2 ? 0 : Math.round(rand() * 6 - 3);
   const specials = ['cluster', 'fire', 'bomb', 'iron'];
   return {

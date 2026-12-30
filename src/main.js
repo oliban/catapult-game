@@ -60,11 +60,11 @@ function newMatch(cfg, theme, opts) {
 }
 
 const FIELDS = {
-  noon: { name: 'Green Vale', gap: 34, wind: 0 },
-  sunset: { name: 'Ember Pass', gap: 40, wind: 1.2 },
-  snow: { name: 'Frost Reach', gap: 36, wind: -1, heights: [2, -1] },
-  storm: { name: 'Stormbreak', gap: 40, wind: 2.8 },
-  night: { name: 'Moonlit Chasm', gap: 46, wind: 0, obstacles: [{ x: 0, y: -14, w: 6, h: 44 }] },
+  noon: { name: 'Green Vale', gap: 27, wind: 0 },
+  sunset: { name: 'Ember Pass', gap: 32, wind: 1.2 },
+  snow: { name: 'Frost Reach', gap: 29, wind: -1, heights: [2, -1] },
+  storm: { name: 'Stormbreak', gap: 32, wind: 2.8 },
+  night: { name: 'Moonlit Chasm', gap: 37, wind: 0, obstacles: [{ x: 0, y: -14, w: 6, h: 44 }] },
 };
 const CASTLE_NAMES = { keep: 'Keep', outpost: 'Outpost', powderworks: 'Powder Works', icespire: 'Frostspire', bastion: 'Bastion', citadel: 'Citadel' };
 const ARSENAL = { stone: 99, cluster: 3, fire: 3, bomb: 2, iron: 2 };
@@ -230,7 +230,7 @@ function beginBattle(name) {
 function workshop() {
   mode = 'workshop';
   setup = workshop;
-  newMatch({ gap: 34, endless: true, sides: { '-1': { castle: null, ammo: { stone: 99, cluster: 99, fire: 99, bomb: 99, iron: 99 } }, 1: { castle: 'keep', ammo: {} } } }, 'dusk');
+  newMatch({ gap: 27, endless: true, sides: { '-1': { castle: null, ammo: { stone: 99, cluster: 99, fire: 99, bomb: 99, iron: 99 } }, 1: { castle: 'keep', ammo: {} } } }, 'dusk');
   startBuild(FOE, Infinity);
 }
 
