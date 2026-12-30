@@ -47,7 +47,7 @@ function start(cfg) {
   if (aimGhost) aimGhost.cancel();
   aimGhost = null; aim = null;
   G = cfg; gap = cfg.gap; P = SKIES[cfg.sky] || SKIES.day;
-  sim = new Sim({ gap, forts: { '-1': cfg.mine || 'hut', 1: cfg.fort || 'hut' }, kegs: cfg.kegs || 0, kingHp: { 1: cfg.hp || 100, '-1': cfg.mode === 'campaign' ? 160 + 25 * save.up.hp : 100 }, power: cfg.mode === 'campaign' ? { '-1': 1 + 0.15 * save.up.power } : null });
+  sim = new Sim({ gap, forts: { '-1': cfg.mine || 'hut', 1: cfg.fort || 'hut' }, kegs: cfg.kegs || 0, kingHp: { 1: cfg.hp || 100, '-1': cfg.mode === 'campaign' ? 160 + 25 * save.up.hp : 100 }, power: cfg.mode === 'campaign' ? { '-1': 1 + 0.15 * save.up.power } : null, pillar: cfg.pillar || 0 });
   gunners = [];
   if (cfg.mode !== 'sandbox' && cfg.mode !== 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
@@ -395,6 +395,22 @@ function drawCastle(s) { // a distant keep, painted in the colours of the hills 
   ctx.restore();
 }
 
+function drawPillar() { // the rock spire in the gorge
+  const h = G.pillar; if (!h) return;
+  const w = 1.1, bottom = -60;
+  let gr = ctx.createLinearGradient(-w, 0, w, 0); gr.addColorStop(0, '#8d7a62'); gr.addColorStop(0.45, '#a8947a'); gr.addColorStop(1, '#5d5044');
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(-w - 0.5, bottom);
+  for (let y = bottom; y <= h; y += 1.5) ctx.lineTo(-w - 0.12 - hash(y * 3.1) * 0.3 - Math.max(0, -y) * 0.012, y);
+  ctx.lineTo(-w * 0.85, h); ctx.lineTo(w * 0.85, h);
+  for (let y = h; y >= bottom; y -= 1.5) ctx.lineTo(w + 0.12 + hash(y * 1.7 + 9) * 0.3 + Math.max(0, -y) * 0.012, y);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(30,22,14,.3)'; ctx.lineWidth = 0.08;
+  for (let i = 0; i < 14; i++) { const y = h - 1 - i * 2.1 - hash(i) * 0.8, x = (hash(i + 4) - 0.5) * 1.4; ctx.beginPath(); ctx.moveTo(x - 0.5, y); ctx.lineTo(x + 0.1, y - 0.5); ctx.lineTo(x + 0.6, y - 0.3); ctx.stroke(); }
+  gr = ctx.createLinearGradient(0, -14, 0, 0); gr.addColorStop(0, 'rgba(20,24,30,.55)'); gr.addColorStop(1, 'rgba(20,24,30,0)'); ctx.fillStyle = gr; ctx.fillRect(-w - 1, -30, w * 2 + 2, 30);
+  ctx.fillStyle = P.snow ? '#f4f8fc' : '#6fa046'; ctx.beginPath(); ctx.moveTo(-w * 0.95, h - 0.12); ctx.quadraticCurveTo(0, h + 0.42, w * 0.95, h - 0.12); ctx.lineTo(w * 0.85, h - 0.3); ctx.lineTo(-w * 0.85, h - 0.3); ctx.fill();
+  ctx.fillStyle = '#5b4630'; ctx.fillRect(0.25, h + 0.1, 0.1, 0.9); // a lone crooked pine
+  ctx.fillStyle = P.snow ? '#7f9a8c' : '#3f6b3a'; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(0.3 - 0.55 + i * 0.1, h + 0.7 + i * 0.45); ctx.lineTo(0.3 + Math.sin(now * 0.9) * 0.05, h + 1.45 + i * 0.45); ctx.lineTo(0.3 + 0.55 - i * 0.1, h + 0.7 + i * 0.45); ctx.fill(); }
+}
 function drawTerrain() {
   const g = gap / 2, bottom = -GORGE_DEPTH - 5;
   let gr = ctx.createLinearGradient(0, 0, 0, -GORGE_DEPTH);
@@ -1196,6 +1212,7 @@ function render() {
   drawCastle(-1); drawCastle(1);
   drawVillage();
   drawTerrain();
+  drawPillar();
   drawGorge();
   drawProps();
   drawFolk();

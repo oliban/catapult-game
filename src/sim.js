@@ -2,6 +2,7 @@
 import RAPIER from '../node_modules/@dimforge/rapier2d-compat/dist/rapier.mjs';
 
 export const DT = 1 / 120;
+export const PILLAR_W = 2.2;
 export const SHOT_POWER = 3; // a thrown shot hits this many times harder than its weight alone
 export const FIRE_R = 2.4;
 export const SMASH_R = 2.2; // a landing shot breaks masonry within this distance
@@ -45,8 +46,8 @@ export const PIVOT_D = 5, PIVOT_H = 1.1, ARM_OFF = 0.5, CUP_W = 1.15; // trestle
 export async function initPhysics() { await RAPIER.init(); }
 
 export class Sim {
-  constructor({ gap = 30, gravity = 15, empty = false, forts = {}, kegs = 0, kingHp = {}, power = null } = {}) {
-    this.gap = gap; this.opts = { forts, kegs, kingHp, power };
+  constructor({ gap = 30, gravity = 15, empty = false, forts = {}, kegs = 0, kingHp = {}, power = null, pillar = 0 } = {}) {
+    this.gap = gap; this.opts = { forts, kegs, kingHp, power, pillar };
     this.hands = {}; // side -> {obj, lx, ly, tx, ty, spin, side}: one hand per town
     this.lever = {}; // side -> {wedge, arm}: the town's main catapult
     this.world = new RAPIER.World({ x: 0, y: -gravity });
@@ -79,6 +80,8 @@ export class Sim {
       this._static(s * (g + TOWN_W + 5), WALL_H / 2 - 10, 5, WALL_H / 2 + 10); // mountain wall behind town
       this._static(s * (g + 0.3), 0.35, 0.3, 0.35); // parapet: keeps rolling boulders out of the gorge
     }
+    const h = this.opts.pillar; // a rock spire standing in the gorge: shots must clear it
+    if (h) this._static(0, (h - GORGE_DEPTH) / 2, PILLAR_W / 2, (h + GORGE_DEPTH) / 2);
   }
 
   spawn(kind, x, y, angle = 0, side = 0) {
