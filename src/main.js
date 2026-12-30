@@ -52,7 +52,7 @@ function start(cfg) {
   particles = []; trail = []; texts = []; fires = []; scorch = []; rec = []; scene = null; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   spawnFolk();
-  ammo = {}; ammoT = 22;
+  ammo = {}; ammoT = 22; balloon = null; balloonT = 16; balloonN = Math.floor(rnd(3));
   if (cfg.mode !== 'attract' && cfg.mode !== 'sandbox') for (const s of cfg.mode === 'versus' ? [-1, 1] : [-1]) ammo[s] = { sel: 'stone', n: { triple: 3, keg: 2, fire: 2 } };
   blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
   tut = cfg.tutorial ? 0 : -1; tutT = 0; ME = -1; turnT = TURN;
@@ -240,6 +240,63 @@ function tendCradle() {
   if (base.kind !== SHOTS[want]) base = sim.swap(base, SHOTS[want]);
   base.byAmmo = want === 'stone' ? null : want;
   fx('poof', base.x, base.y); sfx('supply', { pan: pan(base.x), power: 0.5 });
+}
+
+// ---------- the supply balloon: shoot it down for a gift ----------
+const GIFTS = { ammo: '#e9b730', heal: '#58b368', rain: '#c9453c' };
+let balloon = null, balloonT = 16, balloonN = 0;
+function updateBalloon(dt) {
+  if (G.mode === 'attract' || G.mode === 'sandbox' || G.tutorial) return;
+  if (!balloon) {
+    if ((balloonT -= dt) > 0) return;
+    const kind = ['ammo', 'rain', 'heal'][balloonN++ % 3];
+    balloon = { kind, x: -ME * (gap / 2 + 4.5), y: 7.5 + rnd(3.5), dir: ME, t: 0 }; 
+    if (!stats.balloon) hint('A <b>supply balloon</b> is drifting over the gorge. Shoot it down for a gift!', 7);
+    stats.balloon = 1;
+    return;
+  }
+  const b = balloon; b.t += dt; b.x += b.dir * 0.75 * dt; b.bob = Math.sin(b.t * 1.4) * 0.35;
+  for (const o of sim.objects) {
+    if (!o.shot && !o.flying) continue;
+    if (Math.hypot(o.x - b.x, o.y - (b.y + b.bob + 0.9)) > 1.5) continue;
+    const side = o.from || ME; popBalloon(side); return;
+  }
+  if (Math.abs(b.x) > gap / 2 + 6) { balloon = null; balloonT = 14 + rnd(8); }
+}
+function popBalloon(side) {
+  const b = balloon, y = b.y + b.bob + 1.2; balloon = null; balloonT = 16 + rnd(8);
+  burst(b.x, y, 26, 'star', 7); fx('poof', b.x, y); fx('dust', b.x, y, 6); sfx('cheer', { power: 0.6 }); sfx('supply', { power: 1 }); shake = Math.max(shake, 0.25);
+  stirFolk('cheer', side);
+  const mine = side === ME || G.mode === 'versus';
+  if (b.kind === 'ammo') {
+    const a = ammo[side]; if (a) { a.n.triple++; a.n.keg++; a.n.fire++; ammoUi(); }
+    float(mine ? '+1 of every special shot!' : 'They got the supplies!', b.x, y + 1, '#ffe08a', 1.3);
+  } else if (b.kind === 'heal') {
+    const k = sim.kings[side]; if (k && !k.dead) k.hp = Math.min(k.maxHp, k.hp + 30);
+    float(mine ? '+30 health!' : 'Their king feels better', b.x, y + 1, '#9be8a8', 1.3);
+  } else {
+    const k = sim.kings[-side]; // a rain of stones on the other king
+    float(mine ? 'STONE RAIN!' : 'Stone rain on YOU!', b.x, y + 1, '#ff9a8a', 1.5); banner(mine ? 'Stone rain!' : 'Take cover!', 1300);
+    if (k && !k.gone) for (let i = 0; i < 7; i++) {
+      const o = sim.spawn('rock', k.x + rnd(4, -4), 17 + i * 2.2 + rnd(1));
+      o.body.setLinvel({ x: rnd(1.5, -1.5), y: -13 }, true); o.flying = o.shot = true; o.from = side; o.weak = true;
+    }
+  }
+}
+function drawBalloon() {
+  const b = balloon; if (!b) return;
+  const x = b.x, y = b.y + (b.bob || 0), c = GIFTS[b.kind], sw = Math.sin(b.t * 1.1) * 0.08;
+  ctx.strokeStyle = 'rgba(40,30,20,.8)'; ctx.lineWidth = 0.035;
+  ctx.beginPath(); ctx.moveTo(x - 0.28, y + 0.25); ctx.lineTo(x - 0.62 + sw, y + 1.25); ctx.moveTo(x + 0.28, y + 0.25); ctx.lineTo(x + 0.62 + sw, y + 1.25); ctx.stroke();
+  ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x + sw, y + 1.95, 1.0, 1.15, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.beginPath(); ctx.ellipse(x + sw, y + 1.95, 0.42, 1.15, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.ellipse(x + sw - 0.4, y + 2.4, 0.2, 0.34, -0.5, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(x + sw, y + 1.5, 1.0, 0.72, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = OUT; ctx.lineWidth = 0.05; ctx.beginPath(); ctx.ellipse(x + sw, y + 1.95, 1.0, 1.15, 0, 0, 7); ctx.stroke();
+  ctx.fillStyle = '#b98345'; ctx.fillRect(x - 0.36, y - 0.3, 0.72, 0.58); ctx.strokeRect(x - 0.36, y - 0.3, 0.72, 0.58); // the crate
+  ctx.fillStyle = b.kind === 'heal' ? '#e8fff0' : b.kind === 'rain' ? '#5b5b62' : '#ffe08a';
+  if (b.kind === 'heal') { ctx.fillRect(x - 0.07, y - 0.2, 0.14, 0.4); ctx.fillRect(x - 0.2, y - 0.07, 0.4, 0.14); }
+  else { ctx.beginPath(); ctx.arc(x, y, 0.16, 0, 7); ctx.fill(); }
 }
 
 // ---------- rules that live outside the physics ----------
@@ -1026,7 +1083,7 @@ function update(dt) {
   }
   fires = fires.filter((f) => f.t > 0);
   if (acc > DT * 8) acc = 0;
-  if (live) tendCradle();
+  if (live) { tendCradle(); updateBalloon(dt * ts); }
   handleEvents();
   updateFolk(dt * ts);
   updateAim();
@@ -1106,6 +1163,7 @@ function render() {
   drawFolk();
   drawShadows();
   drawTrail();
+  if (!scene) drawBalloon();
   const held = scene ? [] : Object.values(sim.hands).filter(Boolean).map((h) => h.obj);
   for (const o of scene || sim.objects) if (!held.includes(o)) drawObject(o, false);
   drawAxles();
@@ -1128,6 +1186,6 @@ music('menu');
 const q = new URLSearchParams(location.search); // test hooks
 if (q.get('level')) start({ ...LEVELS[+q.get('level') - 1], mode: 'campaign' });
 if (q.get('sky')) P = SKIES[q.get('sky')];
-window.__game = { perf, get aim() { return aim; }, get dbg() { return { shot: shot && { kind: shot.kind, from: shot.from, flying: shot.flying, x: shot.x }, shotAt, dt: now - shotT, mode: mouse.mode, vz: view.z, fz: fitZ(), cz: cam.z }; }, get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
+window.__game = { perf, get aim() { return aim; }, popBalloon, get balloon() { return balloon; }, set balloonT(v) { balloonT = v; }, get dbg() { return { shot: shot && { kind: shot.kind, from: shot.from, flying: shot.flying, x: shot.x }, shotAt, dt: now - shotT, mode: mouse.mode, vz: view.z, fz: fitZ(), cz: cam.z }; }, get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
 requestAnimationFrame(tick);
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-ammo]'); if (b) pickAmmo(b.dataset.ammo); });
