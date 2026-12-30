@@ -44,6 +44,7 @@
   #ammo [data-ammo=triple]::before { border: 0; background: radial-gradient(circle at 5px 15px, #b9b6ab 0 4.5px, transparent 5px), radial-gradient(circle at 16px 15px, #a5a299 0 4.5px, transparent 5px), radial-gradient(circle at 11px 6px, #cfccc0 0 4.5px, transparent 5px); }
   #ammo [data-ammo=keg]::before { background: radial-gradient(circle, #2a1a10 0 3px, #c63b2c 3.5px 8px, #7d1f16 8.5px); }
   #ammo [data-ammo=fire]::before { background: radial-gradient(circle at 50% 80%, #fff0a0 0 3px, #ffb03a 4px 7px, #c9683a 8px); box-shadow: 0 0 9px #ff9a2a; }
+  #ammo .tip { align-self: center; font-size: 13px; color: #fff3d0; text-shadow: 0 1px 3px #000; margin-right: 6px; opacity: .9; }
   #ammo button.on { background: linear-gradient(#ffd75e, #e9a21c); box-shadow: 0 0 14px rgba(255, 200, 80, .8); transform: translateY(-3px); }
   #ammo button:disabled { opacity: .45; cursor: not-allowed; }
   #armoury { display: flex; gap: 10px; align-items: stretch; justify-content: center; margin: 4px 0 12px; }
@@ -111,7 +112,7 @@
   <button data-k="boulder">Boulder</button><button data-k="rock">Rock</button><button data-k="keg">Powder keg</button><button data-k="block">Stone block</button>
   <button data-k="plank">Plank</button><button data-k="longplank">Long plank</button><button data-k="barrel">Barrel</button><button data-k="wedge">Wedge</button>
 </div>
-<div id="ammo" class="hide"><button data-ammo="stone"><kbd>1</kbd>Stone<u></u></button><button data-ammo="triple"><kbd>2</kbd>Scatter<u></u></button><button data-ammo="keg"><kbd>3</kbd>Powder keg<u></u></button><button data-ammo="fire"><kbd>4</kbd>Fire pot<u></u></button></div>
+<div id="ammo" class="hide"><span class="tip"><kbd>Space</kbd> or click in flight: slam</span><button data-ammo="stone"><kbd>1</kbd>Stone<u></u></button><button data-ammo="triple"><kbd>2</kbd>Scatter<u></u></button><button data-ammo="keg"><kbd>3</kbd>Powder keg<u></u></button><button data-ammo="fire"><kbd>4</kbd>Fire pot<u></u></button></div>
 <div id="hint"></div>
 <div id="banner"></div>
 
