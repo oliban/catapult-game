@@ -121,6 +121,7 @@ export class View {
           fx.shake = Math.max(fx.shake, Math.min(e.power, 60) * 0.006);
           break;
         case 'firsthit':
+          this.scar(e.x, e.y, e.kind === 'ember' ? 0.4 : 0.9, e.kind === 'ember' || e.kind === 'fire');
           if (e.kind === 'stone' || e.kind === 'iron') { fx.dust(e.x, e.y, 10, 0.9); fx.shake = Math.max(fx.shake, 0.35); }
           break;
         case 'break':
@@ -130,11 +131,12 @@ export class View {
           if (Math.sign(e.x) === FOE && !this.quiet) {
             fx.text(e.x, e.y, `+${e.score}`, e.mat === 'gold' ? '#ffd23f' : '#fff', e.mat === 'gold' ? 1.2 : 0.7);
           }
-          if (++this.combo === 7 && !this.quiet) fx.text(e.x, e.y + 3, 'DEVASTATION!', '#ffb347', 1.7);
+          if (++this.combo === 7 && !this.quiet) fx.text(e.x, e.y + 3.5, 'DEVASTATION!', '#ffb347', 1.7);
           break;
         case 'explosion':
         case 'firebomb':
           fx.explosion(e.x, e.y, e.r, e.type === 'firebomb');
+          this.scar(e.x, e.y, e.r * 0.55, true);
           this.waves.push({ x: e.x, y: e.y, r: 0, a: clamp(e.r / 5, 0.25, 1) });
           if (e.r > 2) this.play('explosion', e.r); else this.play('crackle');
           break;
@@ -170,6 +172,12 @@ export class View {
       }
     }
     w.events.length = 0;
+  }
+
+  // leave a mark if this happened at ground level
+  scar(x, y, r, burnt) {
+    const w = this.match.world, side = Math.sign(x), d = Math.abs(x) - w.gap / 2;
+    if (d > r * 0.5 && y - w.ground(side) < 1.6) this.fx.mark(x, w.ground(side), Math.min(r, d), burnt);
   }
 
   timeScale() { return this.slow > 0 ? 0.25 : 1; }
@@ -223,6 +231,7 @@ export class View {
     gctx.globalCompositeOperation = 'lighter';
     this.scenery.terrain(ctx, gctx, theme, w, now);
 
+    fx.drawMarks(ctx);
     this.drawPaths();
     fx.drawTrails(ctx);
 
@@ -287,6 +296,13 @@ export class View {
     this.drawKingBars();
     fx.drawTexts(ctx, cam);
     this.drawShotPointer();
+    // letterbox for the fall of a king
+    this.bars = (this.bars || 0) + ((this.slow > 0 || this.hold ? 1 : 0) - (this.bars || 0)) * Math.min(1, dt * 7);
+    if (this.bars > 0.01 && !this.quiet) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, W, H * 0.085 * this.bars);
+      ctx.fillRect(0, H - H * 0.085 * this.bars, W, H * 0.085 * this.bars + 1);
+    }
     this.drawPull();
     this.drawTutorial();
 

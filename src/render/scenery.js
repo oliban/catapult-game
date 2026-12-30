@@ -107,6 +107,7 @@ export class Scenery {
           ctx.beginPath(); ctx.moveTo(x - h * 0.28, y); ctx.lineTo(x, y - h); ctx.lineTo(x + h * 0.28, y); ctx.fill();
         }
       }
+      if (layer < 2) this.landmarks(ctx, glow, theme, yAt, W, cam.x * f * 3 * zs * 3, zs, layer, now);
       // mist between layers
       const mg = ctx.createLinearGradient(0, base - 90 * zs, 0, base + 40);
       mg.addColorStop(0, `rgba(${theme.fog},0)`);
@@ -143,6 +144,41 @@ export class Scenery {
           const pts = [[x, y]];
           for (let i = 0; y < horizon - 80; i++) { x += (hash(i + this.boltX * 99) - 0.5) * 60; y += 30; pts.push([x, y]); }
           for (const c of [ctx, glow]) { c.beginPath(); pts.forEach(([px, py]) => c.lineTo(px, py)); c.stroke(); }
+        }
+      }
+    }
+  }
+
+  // ruined towers, keeps and windmills on the far ridges
+  landmarks(ctx, glow, theme, yAt, W, scroll, zs, layer, now) {
+    const gap = (layer ? 560 : 760) * zs;
+    for (let i = Math.floor((scroll - 300) / gap); i * gap - scroll < W + 300; i++) {
+      const x = i * gap - scroll + hash(i * 7 + layer) * gap * 0.5;
+      if (x < -200 || x > W + 200) continue;
+      const s = (layer ? 1.15 : 0.8) * zs, y = Math.max(yAt(x - 30 * s), yAt(x), yAt(x + 30 * s)) + 4;
+      ctx.fillStyle = theme.mountains[layer];
+      const kind = Math.floor(hash(i * 13 + layer * 5) * 3);
+      if (kind === 2) { // windmill
+        ctx.beginPath(); ctx.moveTo(x - 16 * s, y); ctx.lineTo(x - 9 * s, y - 62 * s); ctx.lineTo(x + 9 * s, y - 62 * s); ctx.lineTo(x + 16 * s, y); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(x - 12 * s, y - 62 * s); ctx.lineTo(x, y - 78 * s); ctx.lineTo(x + 12 * s, y - 62 * s); ctx.fill();
+        ctx.strokeStyle = theme.mountains[layer]; ctx.lineWidth = 5 * s;
+        for (let b = 0; b < 4; b++) {
+          const a = now * 0.5 + i + (b * Math.PI) / 2;
+          ctx.beginPath(); ctx.moveTo(x, y - 62 * s); ctx.lineTo(x + Math.cos(a) * 46 * s, y - 62 * s + Math.sin(a) * 46 * s); ctx.stroke();
+        }
+      } else {
+        const towers = kind === 0 ? [[-34, 56, 16], [-10, 92, 22], [18, 70, 18], [40, 44, 14]] : [[-8, 80, 18]];
+        for (const [dx, h, w] of towers) {
+          ctx.fillRect(x + dx * s - (w * s) / 2, y - h * s, w * s, h * s);
+          ctx.beginPath(); ctx.moveTo(x + dx * s - w * s * 0.75, y - h * s); ctx.lineTo(x + dx * s, y - (h + w * 1.5) * s); ctx.lineTo(x + dx * s + w * s * 0.75, y - h * s); ctx.fill();
+        }
+        if (kind === 0) ctx.fillRect(x - 36 * s, y - 34 * s, 78 * s, 34 * s);
+        if (theme.stars || theme.torches) { // lit windows
+          for (const [dx, h] of towers) {
+            ctx.fillStyle = 'rgba(255,205,110,.85)';
+            ctx.fillRect(x + dx * s - 2 * s, y - h * s * 0.72, 4 * s, 7 * s);
+            drawBlob(glow, '255,190,90', x + dx * s, y - h * s * 0.72 + 3 * s, 14 * s, 0.6);
+          }
         }
       }
     }

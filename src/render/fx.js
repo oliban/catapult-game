@@ -14,7 +14,7 @@ const MAX = 1400;
 
 export class Fx {
   constructor() { this.clear(); }
-  clear() { this.parts = []; this.rings = []; this.texts = []; this.trails = new Map(); this.shake = 0; this.flashA = 0; }
+  clear() { this.parts = []; this.rings = []; this.texts = []; this.trails = new Map(); this.scorch = []; this.shake = 0; this.flashA = 0; }
 
   add(p) { if (this.parts.length < MAX) this.parts.push({ life: 1, decay: 1, g: 15, vx: 0, vy: 0, rot: rnd(TAU), spin: rnd(8, -8), size: 0.2, drag: 0.4, ...p }); }
 
@@ -41,10 +41,11 @@ export class Fx {
 
   explosion(x, y, r, fire) {
     this.rings.push({ x, y, r: 0.3, max: r * 1.5, life: 1 });
-    this.add({ type: 'flash', x, y, size: r * 1.5, decay: 4.5, g: 0 });
+    // chained blasts share one flash, or they wipe out the whole screen
+    if (!this.parts.some((p) => p.type === 'flash' && p.life > 0.4 && Math.hypot(p.x - x, p.y - y) < r * 2)) this.add({ type: 'flash', x, y, size: r * 0.55, decay: 16, g: 0 });
     for (let i = 0; i < r * 9; i++) {
       const a = rnd(TAU), v = rnd(r * 3.2, 1);
-      this.add({ type: 'flame', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: -3, drag: 3.2, decay: rnd(2.2, 0.9), size: rnd(r * 0.32, r * 0.12) });
+      this.add({ type: 'flame', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: -3, drag: 3.2, decay: rnd(2.2, 0.9), size: rnd(r * 0.24, r * 0.09) });
     }
     for (let i = 0; i < r * 4; i++) {
       const a = rnd(TAU), v = rnd(r * 1.6, 0.5);
@@ -52,7 +53,24 @@ export class Fx {
     }
     this.spray('spark', x, y, r * 8, r * 4.5, { decay: 1.1, size: 0.08 });
     this.shake = Math.max(this.shake, 0.18 + r * 0.09);
-    this.flashA = Math.max(this.flashA, r * 0.05);
+    this.flashA = Math.max(this.flashA, r * 0.025);
+  }
+
+  // burnt and churned earth that stays for the rest of the battle
+  mark(x, top, r, burnt) {
+    this.scorch.push({ x, top, r, burnt, seed: rnd(100) });
+    if (this.scorch.length > 40) this.scorch.shift();
+  }
+
+  drawMarks(ctx) {
+    for (const m of this.scorch) {
+      ctx.fillStyle = m.burnt ? 'rgba(20,12,10,.6)' : 'rgba(74,52,34,.75)';
+      ctx.beginPath(); ctx.ellipse(m.x, m.top - 0.08, m.r, m.r * 0.16, 0, 0, TAU); ctx.fill();
+      for (let i = 0; i < 6; i++) {
+        const dx = Math.cos(m.seed + i * 2.4) * m.r * 1.2;
+        ctx.fillRect(m.x + dx, m.top - 0.14, 0.18 + (i % 3) * 0.07, 0.16);
+      }
+    }
   }
 
   splash(x, y) {
@@ -129,22 +147,20 @@ export class Fx {
       const a = clamp(p.life * 1.6, 0, 1);
       if (p.type === 'smoke') { drawBlob(ctx, p.color, p.x, p.y, p.size * (2.3 - p.life * 1.3), p.life * p.alpha); continue; }
       if (p.type === 'flame') {
-        const col = p.life > 0.7 ? '255,236,160' : p.life > 0.4 ? '255,150,40' : '190,50,20';
-        ctx.globalCompositeOperation = 'lighter';
+        const col = p.life > 0.82 ? '255,226,130' : p.life > 0.5 ? '255,132,28' : '176,40,16';
         drawBlob(ctx, col, p.x, p.y, p.size * (0.5 + p.life), a * 0.85);
-        ctx.globalCompositeOperation = 'source-over';
-        drawBlob(glow, col, p.x, p.y, p.size * (1 + p.life), a * 0.6);
+        if (p.spin > 4) drawBlob(glow, col, p.x, p.y, p.size * (1 + p.life), a * 0.3);
         continue;
       }
       if (p.type === 'flash') {
-        drawBlob(ctx, '255,244,210', p.x, p.y, p.size * (1.3 - p.life * 0.3), p.life);
-        drawBlob(glow, '255,220,150', p.x, p.y, p.size * 2, p.life);
+        drawBlob(ctx, '255,244,210', p.x, p.y, p.size * (1.3 - p.life * 0.3), p.life * 0.8);
+        drawBlob(glow, '255,190,110', p.x, p.y, p.size * 1.5, p.life * 0.55);
         continue;
       }
       if (p.type === 'spark') {
         ctx.strokeStyle = `rgba(255,${180 + p.life * 70},90,${a})`; ctx.lineWidth = p.size;
         ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04); ctx.stroke();
-        drawBlob(glow, '255,170,60', p.x, p.y, p.size * 6, a);
+        if (p.spin > 2) drawBlob(glow, '255,170,60', p.x, p.y, p.size * 5, a * 0.6);
         continue;
       }
       if (p.type === 'drop') { ctx.fillStyle = `rgba(220,242,255,${a})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, TAU); ctx.fill(); continue; }

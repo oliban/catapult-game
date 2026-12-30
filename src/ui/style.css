@@ -76,7 +76,7 @@ h2 { font-size: clamp(28px, 4vw, 44px); color: #ffd978; text-shadow: 0 3px 0 #3a
 .ammo kbd { position: absolute; top: 2px; left: 6px; font-family: inherit; font-size: 10px; opacity: .6; }
 .ammo.on { border-color: #ffd23f; background: rgba(110,66,20,.9); transform: translateY(-6px); box-shadow: 0 0 20px rgba(255,200,60,.55); }
 .ammo:disabled { opacity: .3; cursor: default; }
-#banner { position: fixed; top: 30%; left: 0; right: 0; text-align: center; font-size: clamp(30px, 6vw, 70px); font-weight: 900; color: #ffe29a; pointer-events: none;
+#banner { position: fixed; top: 19%; left: 0; right: 0; text-align: center; font-size: clamp(30px, 6vw, 70px); font-weight: 900; color: #ffe29a; pointer-events: none;
   text-shadow: 0 4px 0 #4a2204, 0 0 34px rgba(255,160,40,.7), 0 10px 30px #000; animation: banner 2.4s ease forwards; }
 @keyframes banner { 0% { transform: scale(2.4); opacity: 0; } 14% { transform: scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; transform: translateY(-30px); } }
 .palette { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; align-items: center; width: max-content; max-width: 96vw; background: rgba(20,10,24,.8); border: 2px solid #b98a45; border-radius: 14px; padding: 8px 12px; }
