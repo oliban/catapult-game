@@ -118,7 +118,7 @@ function buildMenus() {
   const total = LEVELS.reduce((n, l) => n + (save.stars[l.id] || 0), 0);
   $('levelgrid').innerHTML = LEVELS.map((l) => {
     const open = l.id === 1 || save.stars[l.id - 1] > 0, st = save.stars[l.id] || 0;
-    return `<button class="lv ${open ? '' : 'locked'} sky-${l.sky}" data-level="${l.id}" ${open ? '' : 'disabled'}><b>${l.id}</b><span>${l.name}</span><i>${open ? l.blurb : 'Win the level before to unlock'}</i><u>${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></u></button>`;
+    return `<button class="lv ${open ? '' : 'locked'} sky-${l.sky}" data-level="${l.id}" ${open ? '' : 'disabled'}><b>${l.id}</b><span>${l.name}</span><i>${open ? l.blurb : 'Win the level before to unlock'}</i><u>${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></u><em>${[l.wind && 'wind', l.pillar && 'spire', l.noArc && 'fog', l.kegEvery && 'kegs'].filter(Boolean).join(' · ')}</em></button>`;
   }).join('');
   $('total').textContent = `${total} / ${LEVELS.length * 3} stars`;
   $('armoury').innerHTML = `<span class="gold">Armoury &middot; <b>${save.gold}</b> gold</span>` + Object.keys(UPS).map((k) => { const t = save.up[k], c = UP_COST[t]; return `<button data-up="${k}" ${t >= 3 || save.gold < c ? 'disabled' : ''} title="${UPS[k][1]}"><b>${UPS[k][0]}</b> ${'\u25cf'.repeat(t)}${'\u25cb'.repeat(3 - t)}<i>${UPS[k][1]}</i><u>${t >= 3 ? 'max' : c + ' gold'}</u></button>`; }).join('');
