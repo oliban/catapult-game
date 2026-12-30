@@ -323,7 +323,7 @@ export class Sim {
     }
     const tracks = this.objects.filter((o) => !o.gone && o !== ho && Math.sign(o.x) === side && AMMO.includes(o.kind) && Math.abs(o.x) - this.gap / 2 < 12)
       .map((o) => ({ o, b: w.getRigidBody(o.body.handle), x0: o.x, path: [], far: 0, fast: false, end: false }));
-    const g = -this.world.gravity.y, SUB = 3, dt = DT * SUB;
+    const g = -this.world.gravity.y, SUB = 3, dt = DT * SUB, wind = this.wind || 0;
     let n = 0, done = false, best = null;
     const finish = () => {
       done = true; w.free();
@@ -346,6 +346,7 @@ export class Sim {
             const p = t.b.translation(), v = t.b.linvel(), sp = Math.hypot(v.x, v.y);
             if (!t.fast && sp > 8 && p.y > 1.2) t.fast = true;
             if (!t.fast) { live = true; continue; }
+            if (wind) t.b.applyImpulse({ x: wind * t.b.mass() * dt, y: 0 }, true);
             if (t.pv) { // a kink in the flight path means it hit something
               const ax = (v.x - t.pv.x) / dt, ay = (v.y - t.pv.y) / dt + g;
               if ((Math.hypot(ax, ay) > 60 && t.path.length > 6) || p.y < -6) { t.end = true; continue; }
@@ -438,6 +439,7 @@ export class Sim {
         }
       }
       if (!o.flying) o.shot = false;
+      else if (this.wind) b.applyImpulse({ x: this.wind * o.mass * DT, y: 0 }, true); // wind pushes whatever is in the air
       let E = o.hitE || 0;
       if (dv > 3 && !o.onArm && (o.touchedPart || o.touchedGround)) E = Math.max(E, ((0.5 * o.mass * dv * dv) / 1000) * JOLT * (o.touchedPart ? 1 : GROUND_SOFT));
       o.hitE = 0; o.touchedPart = o.touchedGround = o.onArm = false;
@@ -488,6 +490,10 @@ export class Sim {
 
   _hurt(o, dmg) {
     if (this.over) return; // the battle is decided
+    if (dmg < 900) { // no single volley does more than 60: the king always gets a second chance
+      if (this.time - (o.volT ?? -9) > 1.5) { o.volT = this.time; o.vol = 0; }
+      dmg = Math.min(dmg, 60 - o.vol); if (dmg <= 0.5) return; o.vol += dmg;
+    }
     o.hp = Math.max(0, o.hp - dmg);
     o.hurtT = 0.35; o.lastHurt = this.time;
     this.events.push({ type: 'hurt', x: o.x, y: o.y, power: dmg, side: o.side });

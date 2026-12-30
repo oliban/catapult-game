@@ -44,6 +44,7 @@
   #armoury .gold { align-self: center; font-family: var(--title); font-size: 20px; color: #5a2f0c; margin-right: 6px; } #armoury .gold b { color: #a86a00; }
   #armoury button { text-align: left; padding: 7px 12px; font-size: 14px; line-height: 1.25; } #armoury button i { display: block; font-size: 12px; opacity: .85; } #armoury button u { display: block; text-decoration: none; font-weight: bold; font-size: 12.5px; color: #7a4a00; }
   #armoury button:disabled { opacity: .55; cursor: not-allowed; }
+  #wind { font-size: 13px; color: #cfe6ff; letter-spacing: 1px; min-height: 0; } #wind:empty { display: none; }
   #hint { position: fixed; bottom: 60px; left: 50%; transform: translate(-50%, 30px); max-width: min(720px, 70vw); text-align: center; font-size: 16px; line-height: 1.4; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px 20px; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
   #hint.on { opacity: 1; transform: translate(-50%, 0); }
   #hint b { color: var(--gold); }
@@ -92,7 +93,7 @@
 
 <div id="hud" class="hide">
   <div class="card blue"><div class="crest">♚</div><div><div class="nm"><span id="you">Your King</span><span id="hpLn">100</span></div><div class="bar"><i id="hpL"></i></div></div></div>
-  <div id="mid"><div id="lvl"></div><div id="clock">0:00</div></div>
+  <div id="mid"><div id="lvl"></div><div id="clock">0:00</div><div id="wind"></div></div>
   <div class="card red"><div class="crest">♚</div><div><div class="nm"><span id="foe">Red King</span><span id="hpRn">100</span></div><div class="bar"><i id="hpR"></i></div></div></div>
 </div>
 <div id="tools" class="hide">

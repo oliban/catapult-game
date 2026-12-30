@@ -1004,6 +1004,15 @@ function drawParticles() {
   }
 }
 
+function drawWind() { // streaks of air so the wind can be seen as well as read
+  const w = sim.wind || 0; if (!w) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1.5; ctx.lineCap = 'round';
+  for (let i = 0; i < 16; i++) {
+    const sp = (120 + hash(i) * 140) * w, x = (((hash(i + 3) * W * 1.4 + now * sp) % (W + 200)) + W + 200) % (W + 200) - 100, y = H * (0.08 + hash(i + 11) * 0.62) + Math.sin(now * 2 + i) * 6, L = 26 + hash(i + 5) * 40;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x + L * 0.5 * Math.sign(w), y - 3, x + L * Math.sign(w), y); ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+}
 function drawOverlay() { // screen space: numbers, king health, weather, vignette
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   for (const s of [-1, 1]) {
@@ -1089,6 +1098,7 @@ function update(dt) {
   fires = fires.filter((f) => f.t > 0);
   if (acc > DT * 8) acc = 0;
   if (live) { tendCradle(); updateBalloon(dt * ts); }
+  sim.wind = G.wind ? G.wind * (0.8 + 0.2 * Math.sin(sim.time * 0.3)) : 0;
   handleEvents();
   updateFolk(dt * ts);
   updateAim();
@@ -1153,6 +1163,7 @@ function update(dt) {
 
   if (G.mode !== 'attract' && frame % 6 === 0) {
     for (const [s, id] of [[-1, 'hpL'], [1, 'hpR']]) { const kk = sim.kings[s], f = kk ? kk.hp / kk.maxHp : 0; const el = $(id); el.style.width = f * 100 + '%'; el.className = f > 0.5 ? '' : f > 0.25 ? 'mid' : 'low'; $(id + 'n').textContent = Math.ceil(kk ? kk.hp : 0); }
+    { const w = sim.wind || 0, n = Math.max(1, Math.round(Math.abs(w) / 0.6)); $('wind').textContent = G.wind ? (w < 0 ? '\u25c0'.repeat(n) + ' wind' : 'wind ' + '\u25b6'.repeat(n)) : ''; }
     $('clock').textContent = G.mode === 'versus' ? `${ME < 0 ? '◀ Blue' : 'Red ▶'} · ${Math.max(0, Math.ceil(turnT))}` : `${Math.floor(stats.t / 60)}:${String(Math.floor(stats.t % 60)).padStart(2, '0')}`;
   }
 }
@@ -1180,6 +1191,7 @@ function render() {
   if (!scene) drawHands();
   drawGuides();
   if (G.mode !== 'sandbox') drawForeground();
+  drawWind();
   drawOverlay();
 }
 
