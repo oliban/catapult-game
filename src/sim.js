@@ -2,6 +2,7 @@
 import RAPIER from '../node_modules/@dimforge/rapier2d-compat/dist/rapier.mjs';
 
 export const DT = 1 / 120;
+export const SHOCK_R = 3.3; // a shot landing within this distance of the enemy king hurts him
 export const IMPACT_SCALE = 10; // multiplies the damage every impact does to parts
 export const KING_DMG_PER_KJ = 28;
 export const GROUND_SOFT = 0.3; // share of a fall's energy that hurts the falling part (soft ground takes the rest)
@@ -358,7 +359,7 @@ export class Sim {
       const b = o.body, p = b.translation(), v = b.linvel();
       o.x = p.x; o.y = p.y; o.angle = b.rotation(); o.vx = v.x; o.vy = v.y;
       const sp = Math.hypot(v.x, v.y);
-      if (!o.flying && sp > 9 && o.y > 1.8 && (v.y > 2 || Math.abs(v.x) > 6) && !o.pinned && !this.held(o)) { o.flying = true; o.from = Math.sign(o.x); this.events.push({ type: 'launch', obj: o, side: o.from, x: o.x, y: o.y }); }
+      if (!o.flying && sp > 9 && o.y > 1.8 && (v.y > 2 || Math.abs(v.x) > 6) && !o.pinned && !this.held(o)) { o.flying = true; o.shot = true; o.from = Math.sign(o.x); this.events.push({ type: 'launch', obj: o, side: o.from, x: o.x, y: o.y }); }
       else if (o.flying && sp < 3) o.flying = false;
       if (o.hurtT > 0) o.hurtT -= DT;
       const dv = Math.hypot(v.x - o.pvx, v.y - o.pvy);
@@ -369,6 +370,14 @@ export class Sim {
         continue;
       }
       if (dv > 2.5) this.events.push({ type: 'impact', x: o.x, y: o.y, power: dv, kind: o.kind, mass: o.mass, obj: o });
+      if (o.shot && dv > 5 && Math.sign(o.x) !== o.from) { // a shot landing close shakes the king even through his walls
+        o.shot = false;
+        const k = this.kings[-o.from];
+        if (k && !k.dead && !k.gone) {
+          const f = Math.min(1, 1.25 * (1 - Math.hypot(k.x - o.x, k.y - o.y) / SHOCK_R));
+          if (f > 0.08) this._hurt(k, f * Math.min(38, 21 + (0.5 * o.mass * dv * dv) / 1000 * 6));
+        }
+      }
       let E = o.hitE || 0;
       if (dv > 3 && !o.onArm && (o.touchedPart || o.touchedGround)) E = Math.max(E, ((0.5 * o.mass * dv * dv) / 1000) * JOLT * (o.touchedPart ? 1 : GROUND_SOFT));
       o.hitE = 0; o.touchedPart = o.touchedGround = o.onArm = false;
@@ -405,7 +414,7 @@ export class Sim {
       p.body.applyImpulse({ x: (dx / d) * dv * p.mass, y: (dy / d + 0.35) * dv * p.mass }, true);
       p.body.applyTorqueImpulse((Math.random() - 0.5) * p.mass * f * 0.6, true);
       if (p.k.tough && !p.pinned) p.dmg += f * f * 14;
-      if (p.kind === 'king' && !p.dead) this._hurt(p, f * f * 75);
+      if (p.kind === 'king' && !p.dead) this._hurt(p, Math.pow(f, 1.3) * 85);
     }
   }
 
