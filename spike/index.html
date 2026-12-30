@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Catapult physics spike</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1512; font-family: Georgia, 'Times New Roman', serif; color: #f4e7c8; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
+  .panel { position: fixed; background: rgba(38, 27, 18, .82); border: 2px solid #8a6a3a; border-radius: 8px; padding: 8px 12px; box-shadow: 0 3px 12px rgba(0,0,0,.4); }
+  #top { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; white-space: nowrap; font-size: 14px; }
+  #top b { font-size: 16px; color: #f2c230; }
+  #spawn { top: 64px; left: 10px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  #machines { top: 64px; right: 10px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+  small { opacity: .75; }
+  #help { bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 13px; text-align: center; white-space: nowrap; }
+  button { font: inherit; color: #2a1c0e; background: linear-gradient(#e9c98a, #c79a55); border: 1px solid #5e3d1c; border-radius: 5px; padding: 4px 10px; cursor: pointer; }
+  button:hover { filter: brightness(1.1); }
+  button.on { background: linear-gradient(#f2c230, #d99a1c); }
+  input[type=range] { width: 120px; accent-color: #f2c230; vertical-align: middle; }
+  #banner { top: 38%; left: 50%; transform: translate(-50%, -50%); font-size: 34px; padding: 18px 34px; display: none; text-align: center; }
+  kbd { background: #5e3d1c; border-radius: 3px; padding: 0 5px; font-family: inherit; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="top" class="panel">
+  <b>Physics spike</b>
+  <label>Gorge width <input id="gap" type="range" min="12" max="140" value="16"> <span id="gapv">16</span> m</label>
+  <label>Gravity <input id="grav" type="range" min="6" max="25" value="15"> <span id="gravv">15</span></label>
+  <button id="slow">Slow motion</button>
+  <button id="follow" class="on">Follow shots</button>
+  <button id="fit">Fit view</button>
+  <button id="reset">Reset</button>
+</div>
+<div id="spawn" class="panel">
+  <span>Add to the town in view:</span>
+  <button data-k="longplank">Throwing arm</button>
+  <button data-k="plank">Plank</button>
+  <button data-k="block">Stone block</button>
+  <button data-k="boulder">Boulder</button>
+  <button data-k="rock">Rock</button>
+  <button data-k="barrel">Barrel</button>
+  <button data-k="wedge">Wedge</button>
+</div>
+<div id="machines" class="panel">
+  <span>Ready-made machines<br><small>(replaces the town in view, king stays)</small></span>
+  <button data-m="classic">Classic lever</button>
+  <button data-m="longarm">Long-arm lever</button>
+  <button data-m="highpivot">High pivot</button>
+  <button data-m="barrel">Barrel pivot</button>
+  <button data-m="scatter">Scatter shot (3 rocks)</button>
+  <button data-m="heavy">Heavy shot (stone)</button>
+  <button data-m="tower">Drop tower (nudge the boulder)</button>
+  <span style="margin-top:6px">Fire the last machine:</span>
+  <label>from <input id="droph" type="range" min="3" max="16" value="12" style="width:80px"> <span id="drophv">12</span> m</label>
+  <button id="drop">Drop a boulder on it</button>
+  <button id="clear">Clear town in view</button>
+</div>
+<div id="help" class="panel">
+  Drag objects to build. Hold and press <kbd>Q</kbd>/<kbd>E</kbd> to rotate. Scroll to zoom, drag the sky to pan, <kbd>1</kbd>/<kbd>2</kbd> jump to a town, <kbd>F</kbd> fits everything.<br>
+  To fire: lift a boulder high above the short end of the lever and let go. Higher drop, longer throw. The white dots show your last shot.
+</div>
+<div id="banner" class="panel"></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
