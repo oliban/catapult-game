@@ -32,6 +32,7 @@ export const KINDS = {
   barrel:    { shape: 'ball', r: 0.45, density: 60, friction: 0.8, rest: 0.1, into: ['stave', 'stave', 'stave'], tough: 1.5, accel: 200, vmax: 16 },
   keg:       { shape: 'ball', r: 0.42, density: 55, friction: 0.8, rest: 0.1, into: [], tough: 2, explode: true, accel: 200, vmax: 16 },
   firepot:   { shape: 'ball', r: 0.34, density: 42, friction: 0.8, rest: 0.05, into: [], tough: 0.5, fire: true, accel: 200, vmax: 16 },
+  crate:     { shape: 'box', hx: 0.5, hy: 0.35, density: 45, friction: 0.8, rest: 0.05, into: ['stave', 'stave'], tough: 2.2, accel: 200, vmax: 16 },
   wedge:     { shape: 'tri', hx: 0.7, hy: 0.4, density: 150, friction: 0.9, rest: 0.03, into: ['pebble', 'pebble', 'pebble'], tough: 20, accel: 140, vmax: 14 },
   king:      { shape: 'box', hx: 0.4, hy: 0.75, density: 50, friction: 0.8, rest: 0.02, accel: 80, vmax: 7 },
 };
@@ -132,6 +133,24 @@ export class Sim {
       col(F + 3.5, 3); col(F - 1.01, 3);
       col(F, 2, 2.3); col(F + 2.2, 2, 2.3); this.spawn('plank', at(F + 1.1), 3.8);
       this.spawn('keg', at(F + 1.1), 2.74);
+    } else if (fort === 'stockade') { // all timber: quick to knock about, quicker to burn
+      const wcol = (d, n, y0 = 0) => { for (let i = 0; i < n; i++) this.spawn('crate', at(d), y0 + 0.35 + i * 0.7); };
+      wcol(F, 3); wcol(F + 2.2, 3); this.spawn('plank', at(F + 1.1), 2.2);
+      this.spawn('king', at(F + 1.1), 0.75, 0, s);
+      wcol(F, 2, 2.3); wcol(F + 2.2, 2, 2.3); this.spawn('plank', at(F + 1.1), 3.8);
+      wcol(F - 1.01, 4); wcol(F + 3.21, 4);
+    } else if (fort === 'bridge') { // the king holds court on a bridge between two towers, over his own powder
+      col(F - 0.6, 4); col(F + 2.8, 4); this.spawn('longplank', at(F + 1.1), 2.91);
+      this.spawn('king', at(F + 1.1), 3.78, 0, s);
+      this.spawn('halfblock', at(F - 0.8), 3.38); this.spawn('halfblock', at(F + 3.0), 3.38);
+      this.spawn('keg', at(F + 0.65), 0.42); this.spawn('keg', at(F + 1.55), 0.42);
+    } else if (fort === 'ziggurat') { // a bunker with a stepped stone cap
+      col(F - 1.01, 3); col(F, 3); col(F + 2.2, 3); col(F + 3.21, 3);
+      this.spawn('longplank', at(F + 1.1), 2.21);
+      for (const d of [0.05, 1.1, 2.15]) this.spawn('block', at(F + d), 2.67);
+      for (const d of [0.58, 1.62]) this.spawn('block', at(F + d), 3.37);
+      this.spawn('block', at(F + 1.1), 4.07);
+      this.spawn('king', at(F + 1.1), 0.75, 0, s);
     } else if (fort === 'bunker') { // double walls and a ballasted roof
       col(F - 1.01, 3); col(F, 3); col(F + 2.2, 3); col(F + 3.21, 3);
       this.spawn('longplank', at(F + 1.1), 2.21);
@@ -380,7 +399,7 @@ export class Sim {
           if (o.gone || o.pinned || Math.hypot(o.x - f.x, o.y - f.y) > FIRE_R) continue;
           if (o.kind === 'king') { if (!o.dead && this.time - (o.cooked ?? -9) >= 0.95) { o.cooked = this.time; this._hurt(o, 5); } }
           else if (o.k.explode) o.dmg += 0.7;
-          else if (['plank', 'longplank', 'stub', 'stave', 'barrel'].includes(o.kind)) o.dmg += o.k.tough * 0.09;
+          else if (['plank', 'longplank', 'stub', 'stave', 'barrel', 'crate'].includes(o.kind)) o.dmg += o.k.tough * 0.09;
         }
       }
       this.burns = this.burns.filter((f) => f.t > 0);
