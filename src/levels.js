@@ -3,13 +3,19 @@ export const LEVELS = [
   { id: 1, name: 'First Stones', blurb: 'A lazy rival across a narrow gorge. Learn the lever.', gap: 11, sky: 'day', fort: 'hut', mine: 'hut', ai: 'easy', aiDelay: 25, kegs: 0, par: 120, tutorial: true },
   { id: 2, name: 'The Wooden Keep', blurb: 'Two storeys and a curtain wall. Chip it down.', gap: 13, sky: 'dawn', fort: 'keep', mine: 'hut', ai: 'easy', aiDelay: 10, kegs: 0, par: 180 },
   { id: 3, name: 'Powder and Smoke', blurb: 'Powder kegs arrive. Handle with care.', gap: 15, sky: 'sunset', fort: 'keep', mine: 'keep', ai: 'medium', aiDelay: 8, kegs: 1, par: 180 },
-  { id: 4, name: 'The High Seat', blurb: 'Their king watches from a tower. Topple it.', gap: 17, sky: 'dusk', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 6, kegs: 1, par: 200 },
+  { id: 4, name: 'The High Seat', blurb: 'Their king watches from a tower. Topple it.', gap: 17, sky: 'dusk', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 6, kegs: 1, par: 200, hp: 130 },
   { id: 5, name: 'Night Raid', blurb: 'A sharp-eyed gunner strikes by moonlight.', gap: 16, sky: 'night', fort: 'keep', mine: 'keep', ai: 'hard', aiDelay: 5, kegs: 2, par: 200 },
-  { id: 6, name: 'Frostbite', blurb: 'Snow on the battlements, a king on a tower, kegs on both sides.', gap: 16, sky: 'snow', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 2, par: 200 },
+  { id: 6, name: 'Frostbite', blurb: 'Snow on the battlements, a king on a tower, kegs on both sides.', gap: 16, sky: 'snow', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 2, par: 200, hp: 140 },
   { id: 7, name: 'Blind Faith', blurb: 'Morning fog hides most of your aim line. Trust your hands.', gap: 13, sky: 'fog', fort: 'keep', mine: 'hut', ai: 'medium', aiDelay: 6, kegs: 1, par: 220, noArc: true },
   { id: 8, name: 'Powder Alley', blurb: 'Kegs arrive by the cartload. So do theirs.', gap: 15, sky: 'sunset', fort: 'bunker', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 2, kegEvery: 11, par: 220 },
-  { id: 9, name: "Giant's Gap", blurb: 'The widest gorge in the realm. Every shot is a long one.', gap: 21, sky: 'day', fort: 'keep', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 1, par: 240 },
-  { id: 10, name: 'The Iron King', blurb: 'A bunker, a storm, and a king who will not fall.', gap: 18, sky: 'storm', fort: 'bunker', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 2, hp: 120, par: 280 },
+  { id: 9, name: 'The Powder Loft', blurb: 'They keep their powder in the loft, right over the royal head.', gap: 14, sky: 'dawn', fort: 'store', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 1, par: 160 },
+  { id: 10, name: "Giant's Gap", blurb: 'The widest gorge in the realm. Every shot is a long one.', gap: 21, sky: 'day', fort: 'keep', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 1, par: 240 },
+  { id: 11, name: 'The Spire', blurb: 'A king six stones up, with buttresses. Cut the legs from under him.', gap: 16, sky: 'dusk', fort: 'spire', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 1, par: 200, hp: 160 },
+  { id: 12, name: 'Whiteout', blurb: 'Snow and fog together. You get the first few dots of your aim, no more.', gap: 15, sky: 'snow', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 1, par: 220, hp: 150, noArc: true },
+  { id: 13, name: 'Short Fuse', blurb: 'A narrow gorge, a Warlord, and kegs every few breaths. Be quick.', gap: 11, sky: 'sunset', fort: 'store', mine: 'bunker', ai: 'hard', aiDelay: 3, kegs: 2, kegEvery: 9, par: 120, hp: 160 },
+  { id: 14, name: 'Moonlit Spire', blurb: 'The spire again, by night, and this gunner does not miss much.', gap: 18, sky: 'night', fort: 'spire', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 2, par: 220, hp: 180 },
+  { id: 15, name: 'The Long Dark', blurb: 'Storm, distance and a stubborn old king.', gap: 20, sky: 'storm', fort: 'keep', mine: 'bunker', ai: 'hard', aiDelay: 4, kegs: 2, hp: 120, par: 260 },
+  { id: 16, name: 'The Iron King', blurb: 'A bunker, a storm, and a king who will not fall.', gap: 18, sky: 'storm', fort: 'bunker', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 2, hp: 130, par: 280 },
 ];
 
 // sigma: aiming error in metres. think: pause between actions in seconds.

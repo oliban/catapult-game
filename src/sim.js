@@ -116,6 +116,17 @@ export class Sim {
       this.spawn('king', at(F + 1.1), 3.75, 0, s);
       this.spawn('halfblock', at(F - 0.1), 3.35); this.spawn('halfblock', at(F + 2.3), 3.35);
       col(F + 3.5, 3);
+    } else if (fort === 'spire') { // a taller tower with a buttress on each side
+      col(F, 6); col(F + 2.2, 6); this.spawn('plank', at(F + 1.1), 4.3);
+      this.spawn('king', at(F + 1.1), 5.15, 0, s);
+      this.spawn('halfblock', at(F - 0.1), 4.75); this.spawn('halfblock', at(F + 2.3), 4.75);
+      col(F - 1.01, 3); col(F + 3.21, 3);
+    } else if (fort === 'store') { // a hut with the powder kept in the loft, right over the king's head
+      col(F, 3); col(F + 2.2, 3); this.spawn('plank', at(F + 1.1), 2.2);
+      this.spawn('king', at(F + 1.1), 0.75, 0, s);
+      col(F + 3.5, 3); col(F - 1.01, 3);
+      col(F, 2, 2.3); col(F + 2.2, 2, 2.3); this.spawn('plank', at(F + 1.1), 3.8);
+      this.spawn('keg', at(F + 1.1), 2.74);
     } else if (fort === 'bunker') { // double walls and a ballasted roof
       col(F - 1.01, 3); col(F, 3); col(F + 2.2, 3); col(F + 3.21, 3);
       this.spawn('longplank', at(F + 1.1), 2.21);

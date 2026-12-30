@@ -65,7 +65,7 @@ function start(cfg) {
   ui();
 }
 function attract() {
-  const skies = ['sunset', 'dusk', 'night', 'dawn', 'day'], forts = ['hut', 'keep', 'tower', 'bunker'];
+  const skies = ['sunset', 'dusk', 'night', 'dawn', 'day'], forts = ['hut', 'keep', 'tower', 'bunker', 'spire', 'store'];
   start({ mode: 'attract', gap: 12 + Math.floor(rnd(6)), sky: skies[Math.floor(rnd(skies.length))], fort: forts[Math.floor(rnd(4))], mine: forts[Math.floor(rnd(4))], ai: 'medium', aiDelay: 3, kegs: 2 });
 }
 function finish() {
@@ -130,7 +130,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'fight' || a === 'versus') {
     const two = a === 'versus', skies = Object.keys(SKIES).filter((k) => k !== 'fog'), any = (v, list) => (v === 'any' ? list[Math.floor(rnd(list.length))] : v);
     music('battle');
-    start({ mode: two ? 'versus' : 'skirmish', name: two ? 'Blue against Red' : `Skirmish vs ${AI_LEVELS[SK.ai].name}`, blurb: two ? `Share the mouse: ${TURN} seconds a turn.` : 'One gorge, two kings.', gap: +any(SK.gap, [12, 15, 18]), sky: any(SK.sky, skies), fort: two ? 'keep' : any(SK.fort, ['hut', 'keep', 'tower', 'bunker']), mine: two ? 'keep' : SK.mine, ai: SK.ai, aiDelay: 6, kegs: +SK.kegs, par: 180 });
+    start({ mode: two ? 'versus' : 'skirmish', name: two ? 'Blue against Red' : `Skirmish vs ${AI_LEVELS[SK.ai].name}`, blurb: two ? `Share the mouse: ${TURN} seconds a turn.` : 'One gorge, two kings.', gap: +any(SK.gap, [12, 15, 18]), sky: any(SK.sky, skies), fort: two ? 'keep' : any(SK.fort, ['hut', 'keep', 'tower', 'bunker', 'spire', 'store']), mine: two ? 'keep' : SK.mine, ai: SK.ai, aiDelay: 6, kegs: +SK.kegs, par: 180 });
   }
   else if (b.dataset.k) { const s = cam.x < 0 ? -1 : 1, [x0, x1] = sim.townRange(s); sim.spawn(b.dataset.k, clamp(cam.x + rnd(2, -2), x0 + 2, x1 - 2), 5 + rnd(2)); }
   else if (a === 'campaign') { buildMenus(); show('levels'); }

@@ -72,7 +72,7 @@
   .sky-night { background: linear-gradient(#050a1e, #223a6e 70%, #24372f 70%); } .sky-storm { background: linear-gradient(#1a1f29, #5b6672 70%, #39453c 70%); }
   .pick { margin: 6px auto 16px; border-collapse: separate; border-spacing: 0 7px; } .pick td { text-align: left !important; font-weight: normal !important; } .pick td:first-child { font-family: var(--title); padding-right: 16px; white-space: nowrap; }
   .pick button { margin-right: 6px; padding: 5px 12px; font-size: 14px; opacity: .75; } .pick button.on { background: linear-gradient(#ffdc6b, #e0a11e); opacity: 1; box-shadow: 0 2px 0 #5e3d1c, 0 0 0 2px #7a4a12; }
-  #levelgrid { grid-template-columns: repeat(5, 1fr) !important; } .lv { min-height: 104px; padding-left: 46px !important; } .lv u { left: 46px !important; }
+  #levelgrid { grid-template-columns: repeat(5, 1fr) !important; } .lv { min-height: 104px; padding-left: 52px !important; } .lv u { left: 52px !important; } .lv b { font-size: 30px !important; left: 8px !important; top: 10px !important; letter-spacing: -1px; }
   .sky-snow { background: linear-gradient(#8fa9c9, #eef3f8 70%, #f6f9fd 70%); } .sky-fog { background: linear-gradient(#9fb2bf, #e4e2d6 70%, #8c9a80 70%); }
   .how { text-align: left; font-size: 16px; line-height: 1.55; max-width: 620px; } .how li { margin-bottom: 5px; } .how b { color: #7a3a08; }
 </style>
@@ -112,7 +112,7 @@
 <div id="skirmish" class="screen hide"><div class="sheet"><h2>Skirmish</h2>
   <table class="pick">
   <tr><td>Rival</td><td><button data-sk="ai:easy">Squire</button><button data-sk="ai:medium" class="on">Knight</button><button data-sk="ai:hard">Warlord</button></td></tr>
-  <tr><td>Their fort</td><td><button data-sk="fort:any" class="on">Surprise</button><button data-sk="fort:hut">Hut</button><button data-sk="fort:keep">Keep</button><button data-sk="fort:tower">Tower</button><button data-sk="fort:bunker">Bunker</button></td></tr>
+  <tr><td>Their fort</td><td><button data-sk="fort:any" class="on">Surprise</button><button data-sk="fort:hut">Hut</button><button data-sk="fort:keep">Keep</button><button data-sk="fort:tower">Tower</button><button data-sk="fort:bunker">Bunker</button><button data-sk="fort:spire">Spire</button><button data-sk="fort:store">Powder loft</button></td></tr>
   <tr><td>Your fort</td><td><button data-sk="mine:hut" class="on">Hut</button><button data-sk="mine:keep">Keep</button><button data-sk="mine:bunker">Bunker</button></td></tr>
   <tr><td>Gorge</td><td><button data-sk="gap:any" class="on">Surprise</button><button data-sk="gap:12">Narrow</button><button data-sk="gap:15">Wide</button><button data-sk="gap:18">Vast</button></td></tr>
   <tr><td>Hour</td><td><button data-sk="sky:any" class="on">Surprise</button><button data-sk="sky:day">Noon</button><button data-sk="sky:sunset">Sunset</button><button data-sk="sky:night">Night</button><button data-sk="sky:snow">Snow</button><button data-sk="sky:storm">Storm</button></td></tr>

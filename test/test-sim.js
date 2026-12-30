@@ -95,7 +95,7 @@ console.log('--- look-ahead matches the real shot; forts stand; kegs explode ---
   let px = 0; for (let i = 0; i < 660 && rock && !rock.gone; i++) { sim.step(); if (rock.flying) px = rock.x; }
   console.log(`real: flew to x=${px.toFixed(1)}`);
 }
-for (const fort of ['hut', 'keep', 'tower', 'bunker']) {
+for (const fort of ['hut', 'keep', 'tower', 'bunker', 'spire', 'store']) {
   const sim = new Sim({ gap: 20, forts: { 1: fort, '-1': fort }, kegs: 2 });
   const start = sim.objects.map((o) => [o.x, o.y]);
   settle(sim, 5);
