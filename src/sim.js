@@ -8,7 +8,7 @@ export const GROUND_SOFT = 0.3; // share of a fall's energy that hurts the falli
 export const OVERKILL = 0.7;
 export const JOLT = 1; // how much of a knock-on jolt counts as damage // king health lost per kJ of impact energy
 export const RELEASE_MAX = 5; // fastest an object can leave your hand, so you can't just throw across the gorge
-export const TOWN_W = 26;
+export const TOWN_W = 19.5;
 export const GORGE_DEPTH = 45;
 export const WALL_H = 60;
 export const REACH_H = 16; // how high a player can lift things
@@ -22,7 +22,7 @@ export const KINDS = {
   stave:     { shape: 'box', hx: 0.4, hy: 0.06, density: 40, friction: 0.75, rest: 0.08, tough: 0.8, crumble: 4, into: [], accel: 220, vmax: 18 },
   block:     { shape: 'box', hx: 0.5, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, into: ['halfblock', 'halfblock'], tough: 7, accel: 140, vmax: 14 },
   halfblock: { shape: 'box', hx: 0.24, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, tough: 8, into: ['pebble', 'pebble'], accel: 180, vmax: 16 },
-  boulder:   { shape: 'ball', r: 0.55, density: 190, friction: 0.8, rest: 0.03, into: ['rock', 'rock', 'rock'], tough: 1600, accel: 100, vmax: 11 },
+  boulder:   { shape: 'ball', r: 0.55, density: 110, friction: 0.8, rest: 0.03, into: ['rock', 'rock', 'rock'], tough: 1600, accel: 100, vmax: 11 },
   rock:      { shape: 'poly', r: 0.26, pts: [0.26,0.02, 0.15,0.2, -0.08,0.24, -0.25,0.08, -0.22,-0.14, -0.02,-0.23, 0.2,-0.16], density: 80, friction: 0.8, rest: 0.05, tough: 2.5, into: ['pebble', 'pebble'], accel: 220, vmax: 18 },
   pebble:    { shape: 'poly', r: 0.14, pts: [0.13,0.01, 0.07,0.1, -0.04,0.12, -0.12,0.04, -0.11,-0.07, -0.01,-0.11, 0.1,-0.08], density: 80, friction: 0.8, rest: 0.05, tough: 0.6, crumble: 4, into: [], accel: 220, vmax: 18 },
   barrel:    { shape: 'ball', r: 0.45, density: 60, friction: 0.8, rest: 0.1, into: ['stave', 'stave', 'stave'], tough: 1.5, accel: 200, vmax: 16 },
@@ -33,6 +33,7 @@ export const KINDS = {
 
 export const AMMO = ['rock', 'halfblock', 'keg', 'barrel', 'block', 'pebble', 'stub', 'plank', 'stave'];
 export const BLAST_R = 4.6;
+export const FORT_D = 15.2; // distance from the gorge edge to the front wall of the king's house
 export const PIVOT_D = 5, PIVOT_H = 1.1, ARM_OFF = 0.5, CUP_W = 1.15; // trestle: distance from the gorge, hinge height, hinge offset from the arm's centre
 
 export async function initPhysics() { await RAPIER.init(); }
@@ -104,32 +105,29 @@ export class Sim {
     // A ready-made lever near the gorge: drop something heavy on the end nearest the gorge.
     this._lever(s);
     { const sp = this.leverSpots(s); this.spawn('rock', sp.seat.x, sp.seat.y + 0.02); }
-    for (const d of [8.6, 9.2, 9.8, 9.5]) this.spawn('rock', at(d), d === 9.5 ? 0.75 : 0.24);
-    this.spawn('boulder', at(11.2), 0.55);
-    this.spawn('boulder', at(12.4), 0.55);
-    for (let i = 0; i < 2; i++) this.spawn(i < this.opts.kegs ? 'keg' : 'barrel', at(13.6 + i), 0.45);
-    this.spawn('wedge', at(15.9), 0.4);
-    for (let i = 0; i < 4; i++) this.spawn('plank', at(18.2), 0.1 + i * 0.2);
-    this.spawn('longplank', at(18.2), 0.91);
-    const fort = this.opts.forts[s] || 'hut';
+    for (const d of [8.4, 9.0, 9.6, 9.3]) this.spawn('rock', at(d), d === 9.3 ? 0.75 : 0.24);
+    for (let i = 0; i < this.opts.kegs; i++) this.spawn('keg', at(10.5 + i * 0.9), 0.42);
+    this.spawn('boulder', at(12.3 + (this.opts.kegs > 1 ? 0.3 : 0)), 0.55);
+    this.spawn('boulder', at(12.3 + (this.opts.kegs > 1 ? 0.3 : 0)) - s * 0.56, 1.5);
+    const fort = this.opts.forts[s] || 'hut', F = FORT_D;
     if (fort === 'tower') { // the king stands on a tall platform: knock it out from under him
-      col(21.2, 4); col(23.4, 4); this.spawn('plank', at(22.3), 2.9);
-      this.spawn('king', at(22.3), 3.75, 0, s);
-      this.spawn('halfblock', at(21.1), 3.35); this.spawn('halfblock', at(23.5), 3.35);
-      col(24.7, 3);
+      col(F, 4); col(F + 2.2, 4); this.spawn('plank', at(F + 1.1), 2.9);
+      this.spawn('king', at(F + 1.1), 3.75, 0, s);
+      this.spawn('halfblock', at(F - 0.1), 3.35); this.spawn('halfblock', at(F + 2.3), 3.35);
+      col(F + 3.5, 3);
     } else if (fort === 'bunker') { // double walls and a ballasted roof
-      col(20.19, 3); col(21.2, 3); col(23.4, 3); col(24.41, 3);
-      this.spawn('longplank', at(22.3), 2.21);
-      for (const d of [21.0, 22.3, 23.6]) this.spawn('block', at(d), 2.67);
-      this.spawn('king', at(22.3), 0.75, 0, s);
+      col(F - 1.01, 3); col(F, 3); col(F + 2.2, 3); col(F + 3.21, 3);
+      this.spawn('longplank', at(F + 1.1), 2.21);
+      for (const d of [-0.2, 1.1, 2.4]) this.spawn('block', at(F + d), 2.67);
+      this.spawn('king', at(F + 1.1), 0.75, 0, s);
     } else {
-      col(21.2, 3); col(23.4, 3); // hut walls
-      this.spawn('plank', at(22.3), 2.2); // hut roof
-      this.spawn('king', at(22.3), 0.75, 0, s);
-      col(24.7, 3);
+      col(F, 3); col(F + 2.2, 3); // hut walls
+      this.spawn('plank', at(F + 1.1), 2.2); // hut roof
+      this.spawn('king', at(F + 1.1), 0.75, 0, s);
+      col(F + 3.5, 3);
       if (fort === 'keep') { // second storey and a curtain wall in front
-        col(21.2, 2, 2.3); col(23.4, 2, 2.3); this.spawn('plank', at(22.3), 3.8);
-        col(20.19, 4);
+        col(F, 2, 2.3); col(F + 2.2, 2, 2.3); this.spawn('plank', at(F + 1.1), 3.8);
+        col(F - 1.01, 4);
       }
     }
   }

@@ -32,8 +32,8 @@ function resize() {
 }
 const toWorld = (sx, sy, c = cam) => ({ x: (sx - W / 2) / c.z + c.x, y: (H / 2 - sy) / c.z + c.y });
 const toScreen = (wx, wy) => ({ x: (wx - cam.x) * cam.z + W / 2, y: H / 2 - (wy - cam.y) * cam.z });
-const fitZ = () => Math.min(W / (gap + 2 * TOWN_W + 4), H / 46);
-function fit() { view.z = fitZ(); view.x = 0; view.y = (0.2 * H) / view.z; }
+const fitZ = () => Math.min(W / (gap + 2 * TOWN_W + 1), H / 30);
+function fit() { view.z = fitZ(); view.x = 0; view.y = (0.24 * H) / view.z; }
 const pan = (x) => clamp((x - cam.x) / (W / 2 / cam.z), -1, 1);
 const hold = () => sim && sim.hands[ME];
 
@@ -47,7 +47,7 @@ function start(cfg) {
   gunners = [];
   if (cfg.mode !== 'sandbox') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
-  particles = []; trail = []; texts = []; shot = null; slowT = 0; paused = false; winner = 0;
+  particles = []; trail = []; texts = []; fires = []; scorch = []; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   tut = cfg.tutorial ? 0 : -1; tutT = 0;
   fit();
@@ -55,14 +55,14 @@ function start(cfg) {
   else if (cfg.mode === 'sandbox') { phase = 'play'; hint('Sandbox: build anything, on either side. No one shoots back.', 6); }
   else {
     phase = 'intro'; introT = 3.4;
-    cam.x = gap / 2 + 20; cam.z = fitZ() * 2.2; cam.y = 4;
+    cam.x = gap / 2 + 15; cam.z = fitZ() * 2.2; cam.y = 4;
     banner(`<small>${cfg.mode === 'campaign' ? 'Level ' + cfg.id : 'Skirmish'}</small>${cfg.name}<em>${cfg.blurb || ''}</em>`, 3200);
   }
   ui();
 }
 function attract() {
   const skies = Object.keys(SKIES), forts = ['hut', 'keep', 'tower', 'bunker'];
-  start({ mode: 'attract', gap: 16 + Math.floor(rnd(8)), sky: skies[Math.floor(rnd(skies.length))], fort: forts[Math.floor(rnd(4))], mine: forts[Math.floor(rnd(4))], ai: 'medium', aiDelay: 3, kegs: 2 });
+  start({ mode: 'attract', gap: 12 + Math.floor(rnd(6)), sky: skies[Math.floor(rnd(skies.length))], fort: forts[Math.floor(rnd(4))], mine: forts[Math.floor(rnd(4))], ai: 'medium', aiDelay: 3, kegs: 2 });
 }
 function finish() {
   phase = 'result';
@@ -118,11 +118,11 @@ document.addEventListener('click', (e) => {
   initAudio(); sfx('click');
   const a = b.dataset.a;
   if (b.dataset.level) { const l = LEVELS.find((x) => x.id === +b.dataset.level); music('battle'); start({ ...l, mode: 'campaign' }); }
-  else if (b.dataset.skill) { const sk = b.dataset.skill, skies = ['day', 'dawn', 'sunset', 'dusk', 'night']; music('battle'); start({ mode: 'skirmish', name: `Skirmish vs ${AI_LEVELS[sk].name}`, blurb: 'One gorge, two kings.', gap: 16 + Math.floor(rnd(10)), sky: skies[Math.floor(rnd(5))], fort: ['hut', 'keep', 'tower'][Math.floor(rnd(3))], mine: 'hut', ai: sk, aiDelay: 6, kegs: 1, par: 180 }); }
+  else if (b.dataset.skill) { const sk = b.dataset.skill, skies = ['day', 'dawn', 'sunset', 'dusk', 'night']; music('battle'); start({ mode: 'skirmish', name: `Skirmish vs ${AI_LEVELS[sk].name}`, blurb: 'One gorge, two kings.', gap: 12 + Math.floor(rnd(8)), sky: skies[Math.floor(rnd(5))], fort: ['hut', 'keep', 'tower'][Math.floor(rnd(3))], mine: 'hut', ai: sk, aiDelay: 6, kegs: 1, par: 180 }); }
   else if (b.dataset.k) { const s = cam.x < 0 ? -1 : 1, [x0, x1] = sim.townRange(s); sim.spawn(b.dataset.k, clamp(cam.x + rnd(2, -2), x0 + 2, x1 - 2), 5 + rnd(2)); }
   else if (a === 'campaign') { buildMenus(); show('levels'); }
   else if (a === 'skirmish' || a === 'howto' || a === 'back') show(a === 'back' ? 'menu' : a);
-  else if (a === 'sandbox') { music('battle'); start({ mode: 'sandbox', name: 'Sandbox', gap: 16, sky: 'day', kegs: 2 }); }
+  else if (a === 'sandbox') { music('battle'); start({ mode: 'sandbox', name: 'Sandbox', gap: 14, sky: 'day', kegs: 2 }); }
   else if (a === 'next') { music('battle'); start({ ...LEVELS.find((l) => l.id === G.id + 1), mode: 'campaign' }); }
   else if (a === 'retry') { music('battle'); start({ ...G }); }
   else if (a === 'menu') toMenu();
@@ -185,15 +185,15 @@ function supply(dt) {
     const mine = (k) => sim.objects.filter((o) => o.kind === k && Math.sign(o.x) === s && Math.abs(o.x) > gap / 2).length;
     const at = (d) => s * (gap / 2 + d);
     let o = null;
-    if (mine('boulder') < 2) o = sim.spawn('boulder', at(11.5 + rnd(2)), 1.3);
-    else if (mine('rock') < 5) o = sim.spawn('rock', at(8.5 + rnd(3)), 1.5);
+    if (mine('boulder') < 2) o = sim.spawn('boulder', at(11.6 + rnd(1.4)), 1.3);
+    else if (mine('rock') < 5) o = sim.spawn('rock', at(8.3 + rnd(2)), 1.5);
     if (o) { fx('poof', o.x, o.y); if (s === ME) sfx('supply', { pan: pan(o.x), power: 0.4 }); }
   }
   if (G.kegs) {
     supplyT.keg -= dt;
     if (supplyT.keg <= 0) {
       supplyT.keg = 30;
-      for (const s of [-1, 1]) if (!sim.objects.some((o) => o.kind === 'keg' && Math.sign(o.x) === s)) { const o = sim.spawn('keg', s * (gap / 2 + 14 + rnd(1.5)), 0.9); fx('poof', o.x, o.y); }
+      for (const s of [-1, 1]) if (!sim.objects.some((o) => o.kind === 'keg' && Math.sign(o.x) === s)) { const o = sim.spawn('keg', s * (gap / 2 + 10.3 + rnd(1.2)), 0.9); fx('poof', o.x, o.y); }
     }
   }
 }
@@ -223,7 +223,7 @@ function updateAim() {
 function ridge(x) { return 0.55 * (1 - Math.abs(Math.sin(x * 0.045 + 1.3))) + 0.3 * (1 - Math.abs(Math.sin(x * 0.11 + 4))) + 0.15 * Math.sin(x * 0.37); }
 function drawCastle(s) {
   const t = TEAM[s], cx = s * (gap / 2 + TOWN_W * 0.6) + (cam.x - s * (gap / 2 + TOWN_W * 0.6)) * 0.12;
-  ctx.save(); ctx.translate(cx, 0);
+  ctx.save(); ctx.translate(cx, 0); ctx.scale(CASTLE, CASTLE); ctx.globalAlpha = 0.5;
   const wall = '#c2cbcc', shade = '#b0bbbd';
   const cren = (x0, x1, y, w = 1, h = 0.9) => { for (let x = x0; x < x1 - 0.01; x += w * 2) ctx.fillRect(x, y, w, h); };
   ctx.fillStyle = shade; ctx.fillRect(-13, 0, 26, 7.5); cren(-13, 13, 7.5);
@@ -401,7 +401,7 @@ function drawObject(o, held) {
   ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.angle); ctx.scale(1, -1);
   ctx.strokeStyle = OUT; ctx.lineWidth = 0.04; ctx.lineJoin = 'round';
   if (held) { ctx.shadowColor = '#fff3a0'; ctx.shadowBlur = 16 * dpr; }
-  if (o.kind === 'king') drawKing(o);
+  if (o.kind === 'king') { if (!o.dead) { const lowHp = o.hp < o.maxHp * 0.35; ctx.translate(lowHp ? Math.sin(now * 38) * 0.015 : 0, 0); ctx.transform(1, 0, Math.sin(now * 1.7 + o.side) * 0.02, 1 + Math.sin(now * 2.6 + o.side) * 0.012, 0, 0); } drawKing(o); }
   else if (o.kind === 'block' || o.kind === 'halfblock') drawBlock(k.hx, k.hy, o.seed);
   else if (o.kind === 'boulder') drawBoulder(k.r, o.seed);
   else if (k.pts) drawPoly(k.pts, k.r, o.seed);
@@ -459,9 +459,10 @@ function handleEvents() {
       if (ev.kind === 'pebble' || ev.kind === 'stave') { fx('dust', ev.x, ev.y, 3); continue; }
       const wood = WOOD.includes(ev.kind);
       burst(ev.x, ev.y, 12, wood ? 'wood' : 'stone', 5); fx('dust', ev.x, ev.y, 5);
+      for (let i = 0; i < 3; i++) part('smoke', ev.x, ev.y, rnd(1, -1), rnd(1.5, 0.4), { g: -1, decay: 0.6, size: 0.4 });
       shake = Math.max(shake, 0.15); sfx(wood ? 'wood' : 'stone', { ...p, power: 0.6 });
-    } else if (ev.type === 'splash') { burst(ev.x, ev.y, 14, 'water', 7); sfx('splash', p); }
-    else if (ev.type === 'boom') { fx('boom', ev.x, ev.y); shake = 0.9; flash = Math.max(flash, 0.35); sfx('boom', { ...p, power: 1 }); }
+    } else if (ev.type === 'splash') { burst(ev.x, ev.y, 14, 'water', 7); sfx('splash', p); if (Math.random() < 0.3) quip(Math.random() < 0.5 ? 1 : -1, ['Splash!', 'Fish food.', 'Into the drink!', 'Missed!']); }
+    else if (ev.type === 'boom') { fx('boom', ev.x, ev.y); fires.push({ x: ev.x, y: Math.max(0.1, ev.y - 0.4), t: 7 }); if (ev.y < 3 && Math.abs(ev.x) > gap / 2) scorch.push({ x: ev.x, r: 2.6 }); quip(Math.sign(ev.x) || 1, ['My roof!', 'Fire! FIRE!', 'Who lit that?!', 'Not the powder!']); shake = 0.9; flash = Math.max(flash, 0.35); sfx('boom', { ...p, power: 1 }); }
     else if (ev.type === 'poof') fx('poof', ev.x, ev.y);
     else if (ev.type === 'launch') {
       if (!AMMO.includes(ev.obj.kind) || Math.abs(ev.obj.vx) < 5) continue;
@@ -475,7 +476,9 @@ function handleEvents() {
       sfx('hurt', { ...p, power: clamp(ev.power / 60, 0.3, 1) });
       if (phase === 'play' && G.mode !== 'sandbox') {
         if (ev.side !== ME) { stats.hits++; if (dmg >= 35) { banner('Direct hit!', 1200); sfx('cheer', { power: 0.5 }); } }
-        if (ev.power > 22) slowT = Math.max(slowT, 0.5);
+        if (ev.power > 22) { slowT = Math.max(slowT, 0.5); hitStop = 0.07; }
+        quip(ev.side, ev.power > 30 ? ['OOF!', 'My crown!', 'Guards! GUARDS!', 'That one hurt!'] : ['Ow!', 'Hey!', 'Rude!', 'Watch it!']);
+        if (ev.power > 20) setTimeout(() => quip(-ev.side, ['Ha ha!', 'Bullseye!', 'Again! Again!', 'Splendid shot!']), 900);
         const k = sim.kings[ev.side];
         if (ev.side === ME && k.hp < 35 && k.hp > 0 && !k.warned) { k.warned = true; sfx('bell'); banner('Your king is in danger!', 1500); }
       }
@@ -548,14 +551,16 @@ function drawSky() {
   });
 }
 
+const TORCH = [2.0, 13.75], CASTLE = 0.78;
+let fires = [], scorch = [], hitStop = 0, quipT = 0;
 const WINDOWS = [[-0.4, 12], [-2.6, 8.5], [1.8, 8.5], [-12.4, 8.5], [11.6, 8.5], [-8, 3.5], [6.5, 3.5]];
 function drawLights() { // drawn after the ambient tint so they glow
   ctx.globalCompositeOperation = 'lighter';
   const glow = (x, y, r, a, col = '255,180,80') => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); };
   if (P.lights) for (const s of [-1, 1]) {
     const cx = s * (gap / 2 + TOWN_W * 0.6) + (cam.x - s * (gap / 2 + TOWN_W * 0.6)) * 0.12;
-    for (const [wx, wy] of WINDOWS) { ctx.fillStyle = 'rgba(255,200,110,.8)'; ctx.fillRect(cx + wx, wy, 0.8, 1.8); glow(cx + wx + 0.4, wy + 0.9, 3.2, 0.3); }
-    for (const d of [2.2, 16.6]) { // torches in the town
+    for (const [wx, wy] of WINDOWS) { ctx.fillStyle = 'rgba(255,200,110,.7)'; ctx.fillRect(cx + wx * CASTLE, wy * CASTLE, 0.8 * CASTLE, 1.8 * CASTLE); glow(cx + (wx + 0.4) * CASTLE, (wy + 0.9) * CASTLE, 2.6, 0.28); }
+    for (const d of TORCH) { // torches in the town
       const tx = s * (gap / 2 + d), fl = 0.8 + 0.2 * Math.sin(now * 13 + d) * Math.sin(now * 7.3 + s);
       glow(tx, 2.25, 6 * fl, 0.42); glow(tx, 2.25, 0.7, 0.9, '255,230,150');
       if (Math.random() < 0.3) part('spark', tx, 2.3, rnd(0.6, -0.6), rnd(2.5, 1), { g: -1, decay: 1.6, size: 0.035 });
@@ -583,7 +588,7 @@ function drawProps() {
     ctx.fillRect(Math.min(e, e + s * 0.6), 0, 0.6, 0.7); ctx.strokeRect(Math.min(e, e + s * 0.6), 0, 0.6, 0.7);
     ctx.fillStyle = '#b3afa3'; ctx.fillRect(Math.min(e, e + s * 0.6), 0.55, 0.6, 0.15);
     // torch posts
-    for (const d of [2.2, 16.6]) {
+    for (const d of TORCH) {
       const tx = s * (gap / 2 + d);
       ctx.fillStyle = '#5a3d22'; ctx.fillRect(tx - 0.06, 0, 0.12, 2.1);
       ctx.fillStyle = '#3b3b40'; ctx.fillRect(tx - 0.16, 2.0, 0.32, 0.14);
@@ -600,6 +605,72 @@ function drawProps() {
       ctx.lineCap = 'butt';
     }
   }
+}
+function drawVillage() { // quiet middle distance: cottages and trees behind the play area
+  for (const s of [-1, 1]) {
+    const e = s * gap / 2, par = (cam.x - s * (gap / 2 + 10)) * 0.05;
+    const tree = (d, h, r, seed) => {
+      const x = e + s * d + par, sw = Math.sin(now * 0.9 + seed) * 0.12;
+      ctx.fillStyle = '#5b4630'; ctx.fillRect(x - 0.14, 0, 0.28, h);
+      for (const [dx, dy, k, c] of [[0, 0, 1, '#4f7f45'], [-0.55, -0.35, 0.75, '#46733e'], [0.6, -0.25, 0.7, '#5a8c4c'], [0.1, 0.55, 0.7, '#67995a']]) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + dx * r + sw * (1 + dy), h + r * 0.6 + dy * r, r * k, 0, 7); ctx.fill(); }
+    };
+    const house = (d, w, h, roof, seed) => {
+      const x = e + s * d + par;
+      ctx.fillStyle = '#b9a98c'; ctx.fillRect(x - w / 2, 0, w, h);
+      ctx.fillStyle = 'rgba(70,50,35,.55)'; ctx.fillRect(x - w / 2, h * 0.48, w, 0.09); ctx.fillRect(x - 0.05, 0, 0.1, h); // timber frame
+      ctx.fillStyle = roof; ctx.beginPath(); ctx.moveTo(x - w / 2 - 0.3, h); ctx.lineTo(x, h + w * 0.55); ctx.lineTo(x + w / 2 + 0.3, h); ctx.fill();
+      ctx.fillStyle = '#6d5a48'; ctx.fillRect(x + w * 0.2, h + w * 0.2, 0.3, 0.7);
+      ctx.fillStyle = P.lights ? '#ffcf7a' : '#5d6a78'; ctx.fillRect(x - w * 0.32, h * 0.55, 0.5, 0.6); ctx.fillRect(x + w * 0.12, h * 0.1, 0.45, 0.95);
+      if (hash(seed) > 0.3 && particles.length < 700 && Math.random() < 0.06) part('smoke', x + w * 0.2 + 0.15, h + w * 0.2 + 0.8, rnd(0.2, -0.2), rnd(0.9, 0.5), { g: -0.3, decay: 0.3, size: 0.16 });
+    };
+    ctx.globalAlpha = 0.62;
+    tree(1.3, 2.6, 1.5, s); tree(10.6, 3.2, 1.9, s + 3); tree(18.6, 2.4, 1.5, s + 7);
+    house(6.4, 2.6, 1.9, s < 0 ? '#5f7fb4' : '#b3605a', s + 1); house(13.1, 2.2, 1.7, s < 0 ? '#6e8fc4' : '#c0736a', s + 2);
+    ctx.globalAlpha = 1;
+  }
+}
+function drawGorge() { // mist drifting in the gorge, vines over the edges, scorch marks
+  const g = gap / 2;
+  ctx.save(); ctx.beginPath(); ctx.rect(-g, -GORGE_DEPTH, gap, GORGE_DEPTH + 0.01); ctx.clip();
+  for (let i = 0; i < 9; i++) {
+    const y = -2.5 - hash(i) * 12, w = 5 + hash(i + 4) * 6, x = ((hash(i + 8) * gap * 2 + now * (0.5 + hash(i) * 0.7)) % (gap + w * 2)) - g - w;
+    const mg = ctx.createRadialGradient(x, y, 0, x, y, w); mg.addColorStop(0, 'rgba(225,235,245,.2)'); mg.addColorStop(1, 'rgba(225,235,245,0)');
+    ctx.fillStyle = mg; ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.32); ctx.translate(-x, -y); ctx.fillRect(x - w, y - w, w * 2, w * 2); ctx.restore();
+  }
+  ctx.restore();
+  for (const s of [-1, 1]) {
+    const e = s * g;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) { // vines
+      const y0 = -0.2 - hash(i + s) * 0.5, len = 1.2 + hash(i * 3 + s) * 3.2, sw = Math.sin(now * 1.1 + i) * 0.12;
+      ctx.strokeStyle = i % 2 ? '#4f8a3c' : '#3f7334'; ctx.lineWidth = 0.1;
+      ctx.beginPath(); ctx.moveTo(e, y0); ctx.quadraticCurveTo(e - s * (0.25 + hash(i) * 0.2), y0 - len * 0.5, e - s * 0.1 + sw, y0 - len); ctx.stroke();
+      ctx.fillStyle = '#6aa84f'; for (let j = 1; j < 4; j++) { ctx.beginPath(); ctx.ellipse(e - s * (0.2 + hash(i + j) * 0.12) + sw * j / 4, y0 - (len * j) / 4, 0.16, 0.08, s * 0.6, 0, 7); ctx.fill(); }
+    }
+    for (let i = 0; i < 26; i++) { // flowers
+      const x = e + s * (0.9 + hash(i * 7 + s) * (TOWN_W - 1.5)), c = ['#fff4c2', '#ffd1e0', '#ffe27a', '#e8f1ff'][i % 4];
+      ctx.strokeStyle = '#5d9440'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + Math.sin(now * 2 + i) * 0.03, 0.22); ctx.stroke();
+      ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x + Math.sin(now * 2 + i) * 0.03, 0.24, 0.055, 0, 7); ctx.fill();
+    }
+    ctx.lineCap = 'butt';
+  }
+  for (const m of scorch) {
+    const sg = ctx.createRadialGradient(m.x, 0, 0, m.x, 0, m.r); sg.addColorStop(0, 'rgba(15,10,8,.75)'); sg.addColorStop(1, 'rgba(15,10,8,0)');
+    ctx.fillStyle = sg; ctx.save(); ctx.translate(m.x, 0); ctx.scale(1, 0.16); ctx.translate(-m.x, 0); ctx.fillRect(m.x - m.r, -m.r, m.r * 2, m.r * 2); ctx.restore();
+  }
+}
+function drawForeground() { // dark foliage close to the camera, for depth
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = 'rgba(12,16,14,.9)';
+  for (const side of [0, 1]) for (let i = 0; i < 9; i++) { // soft bush clumps in the bottom corners
+    const k = 1 - i / 9, bx = (side ? W - i * 34 : i * 34) - cam.x * cam.z * 0.04, r = (22 + hash(i + side * 20) * 30) * k + 6;
+    ctx.beginPath(); ctx.arc(bx + Math.sin(now * 0.9 + i) * 3, H + r * 0.25 - 46 * k * k, r, 0, 7); ctx.fill();
+  }
+}
+function quip(side, lines) {
+  const k = sim.kings[side];
+  if (!k || k.dead || k.gone || now - quipT < 2.2 || G.mode === 'attract') return;
+  quipT = now; texts.push({ text: lines[Math.floor(Math.random() * lines.length)], x: k.x, y: k.y + 1.5, life: 1, bubble: true, size: 1 });
 }
 function drawAxles() {
   for (const s of [-1, 1]) { const L = sim.lever[s]; if (!L) continue; ctx.fillStyle = '#3b3b40'; ctx.beginPath(); ctx.arc(L.px, L.py, 0.17, 0, 7); ctx.fill(); ctx.fillStyle = '#9a9aa2'; ctx.beginPath(); ctx.arc(L.px, L.py, 0.07, 0, 7); ctx.fill(); }
@@ -701,8 +772,16 @@ function drawOverlay() { // screen space: numbers, king health, weather, vignett
   }
   ctx.textAlign = 'center'; ctx.lineJoin = 'round';
   for (const t of texts) {
-    const p = toScreen(t.x, t.y + (1 - t.life) * 2.5), px = (16 + cam.z * 0.5) * t.size * (1 + Math.max(0, t.life - 0.85) * 3);
-    ctx.globalAlpha = Math.min(1, t.life * 2.5); ctx.font = `bold ${px}px Georgia, serif`;
+    const p = toScreen(t.x, t.y + (t.bubble ? 0 : (1 - t.life) * 2.5)), px = (16 + cam.z * 0.5) * t.size * (1 + Math.max(0, t.life - 0.85) * 3);
+    ctx.globalAlpha = Math.min(1, t.life * 2.5);
+    if (t.bubble) {
+      const q = toScreen(t.x, t.y); ctx.font = 'italic bold 15px Georgia, serif'; const tw = ctx.measureText(t.text).width + 18, bx = clamp(q.x, tw / 2 + 6, W - tw / 2 - 6);
+      ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(bx - tw / 2, q.y - 30, tw, 26, 9); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(q.x - 5, q.y - 5); ctx.lineTo(q.x, q.y + 4); ctx.lineTo(q.x + 5, q.y - 5); ctx.fill();
+      ctx.fillStyle = '#2a1a0c'; ctx.fillText(t.text, bx, q.y - 12); continue;
+    }
+    ctx.font = `bold ${px}px Georgia, serif`;
     ctx.lineWidth = px * 0.22; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(t.text, p.x, p.y); ctx.fillStyle = t.color; ctx.fillText(t.text, p.x, p.y);
   }
   ctx.globalAlpha = 1;
@@ -740,8 +819,14 @@ function update(dt) {
   const live = phase === 'play' || (G.mode === 'attract' && !winner);
   if (live) for (const g of gunners) g.update(dt * ts);
   if (live && G.mode !== 'sandbox') supply(dt * ts);
-  acc += dt * ts;
+  if (hitStop > 0) hitStop -= dt; else acc += dt * ts;
   for (let n = 0; acc >= DT && n < 8; n++, acc -= DT) sim.step();
+  for (const f of fires) { // lingering fire where a keg went off
+    f.t -= dt * ts; const k = clamp(f.t / 7, 0, 1);
+    if (Math.random() < k * 0.9) part('fire', f.x + rnd(1.1, -1.1) * k, f.y + rnd(0.3), rnd(0.5, -0.5), rnd(2.4, 0.8), { g: -2, decay: rnd(2.6, 1.4), size: rnd(0.55, 0.2) * (0.5 + k) });
+    if (Math.random() < 0.25) part('smoke', f.x + rnd(0.8, -0.8), f.y + 0.6, rnd(0.6, -0.3), rnd(2.2, 1), { g: -1.2, decay: 0.32, size: rnd(0.7, 0.35) });
+  }
+  fires = fires.filter((f) => f.t > 0);
   if (acc > DT * 8) acc = 0;
   handleEvents();
   updateAim();
@@ -757,12 +842,12 @@ function update(dt) {
   // camera
   const tgt = { ...view };
   const k = winner && sim.kings[-winner];
-  if (phase === 'intro') { const f = clamp(introT / 3.4, 0, 1), e = f * f * (3 - 2 * f); tgt.x = view.x + (gap / 2 + 20 - view.x) * e; tgt.z = view.z * (1 + 1.2 * e); tgt.y = view.y + (4 - view.y) * e; cam.x = tgt.x; cam.y = tgt.y; cam.z = tgt.z; }
+  if (phase === 'intro') { const f = clamp(introT / 3.4, 0, 1), e = f * f * (3 - 2 * f); tgt.x = view.x + (gap / 2 + 15 - view.x) * e; tgt.z = view.z * (1 + 1.2 * e); tgt.y = view.y + (4 - view.y) * e; cam.x = tgt.x; cam.y = tgt.y; cam.z = tgt.z; }
   else if ((phase === 'ending' || (G.mode === 'attract' && winner)) && k && !k.gone) { tgt.x = k.x; tgt.y = k.y + 1.5; tgt.z = fitZ() * 2.6; }
   else if (shot && mouse.mode !== 'obj') {
     if (shot.flying && !shot.gone) { shotT = now; shotAt = { x: shot.x + shot.vx * 0.3, y: shot.y, far: Math.abs(shot.x) < gap / 2 + 3 || Math.sign(shot.x) !== shot.from } ; }
     if (now - shotT > 1.3 || !shotAt) shot = null;
-    else if (shotAt.far && shotAt.y < 16 && view.z < fitZ() * 1.2) { tgt.z = fitZ() * 1.4; tgt.x = clamp(shotAt.x, -gap / 2 - 16, gap / 2 + 16); tgt.y = (0.2 * H) / tgt.z + Math.max(0, shotAt.y - 10) * 0.5; }
+    else if (shotAt.far && shotAt.y < 16 && view.z < fitZ() * 1.2) { tgt.z = fitZ() * 1.4; tgt.x = clamp(shotAt.x, -gap / 2 - 11, gap / 2 + 11); tgt.y = (0.24 * H) / tgt.z + Math.max(0, shotAt.y - 10) * 0.5; }
   }
   const e = 1 - Math.exp(-dt * (shot ? 3.5 : 6));
   cam.x += (tgt.x - cam.x) * e; cam.y += (tgt.y - cam.y) * e; cam.z += (tgt.z - cam.z) * e;
@@ -777,7 +862,7 @@ function update(dt) {
   particles = particles.filter((p) => p.life > 0);
   for (const p of trail) p.life -= dt * 0.9;
   trail = trail.filter((p) => p.life > 0);
-  for (const p of texts) p.life -= dt * 0.7;
+  for (const p of texts) p.life -= dt * (p.bubble ? 0.45 : 0.7);
   texts = texts.filter((p) => p.life > 0);
   shake *= Math.exp(-dt * 8); flash *= Math.exp(-dt * 7);
 
@@ -791,7 +876,9 @@ function render() {
   const sx = (Math.random() - 0.5) * shake, sy = (Math.random() - 0.5) * shake;
   ctx.setTransform(dpr * cam.z, 0, 0, -dpr * cam.z, dpr * (W / 2 - (cam.x + sx) * cam.z), dpr * (H / 2 + (cam.y + sy) * cam.z));
   drawCastle(-1); drawCastle(1);
+  drawVillage();
   drawTerrain();
+  drawGorge();
   drawProps();
   drawShadows();
   drawTrail();
@@ -804,6 +891,7 @@ function render() {
   drawLights();
   drawHands();
   drawGuides();
+  if (G.mode !== 'sandbox') drawForeground();
   drawOverlay();
 }
 

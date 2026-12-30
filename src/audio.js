@@ -639,21 +639,17 @@ function scheduleBattle(step, t) {
       mel: barIndex > 0 && Math.random() < 0.12 ? null : BATTLE_MEL[phrase],
       octave: Math.random() < 0.2 ? 7 : 0,
     };
-    const len = stepDur * 16 + 0.4;
-    const droneRoot = degree(-14);
-    tone(dest, 'sawtooth', t, len, droneRoot, 0, 0.05, 0.2, { hold: len * 0.7 });
-    tone(dest, 'triangle', t, len, droneRoot, 0, 0.16, 0.2, { hold: len * 0.7 });
-    tone(dest, 'triangle', t, len, degree(-10), 0, 0.09, 0.3, { hold: len * 0.7 });
   }
   const bar = song.bar;
   if (!bar.drums) return;
   const hit = bar.drums[s];
-  if (hit === 'B') tom(dest, t, 68, s === 0 ? 0.75 : 0.6, 0.3);
-  else if (hit === 't') tom(dest, t, rnd(118, 128), 0.38, 0.18);
-  else if (hit === 'x') noise(dest, t, 0.04, { type: 'bandpass', f0: 3200, q: 2, peak: 0.12, attack: 0.001 });
+  // Light hand-drum and tambourine only: no low drone or boomy bass drum under the play.
+  if (hit === 'B' && (s === 0 || s === 8)) tom(dest, t, 132, 0.2, 0.12);
+  else if (hit === 't') tom(dest, t, rnd(170, 185), 0.12, 0.1);
+  else if (hit === 'x') noise(dest, t, 0.04, { type: 'bandpass', f0: 3600, q: 2, peak: 0.07, attack: 0.001 });
 
   if (s === 0 || s === 6 || s === 10) {
-    pluck(dest, t, degree(bar.root - 7), 0.5, 0.36, 0.6);
+    pluck(dest, t, degree(bar.root), 0.5, 0.16, 0.6);
   }
   if (bar.mel && s % 2 === 0) {
     const note = bar.mel[s / 2];
@@ -756,7 +752,7 @@ export function initAudio() {
       reverbIn.connect(convolver);
 
       const musicSend = ctx.createGain();
-      musicSend.gain.value = 0.22;
+      musicSend.gain.value = 0.06;
       musicBus.connect(musicSend);
       musicSend.connect(reverbIn);
 

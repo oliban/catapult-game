@@ -38,7 +38,7 @@ export class Gunner {
       case 'check': {
         const sp = sim.leverSpots(s);
         const weight = sim.objects.find((o) => this.mine(o) && o.mass > 90 && sp && Math.abs(o.x - sp.strike.x) < 1.6 && o.y < 2.2);
-        if (weight) { sim.grabObj(weight); this.way = [[weight.x, 2.6], [this.at(10.5 + Math.random() * 2.5), 2.6], [this.at(10.5 + Math.random() * 2.5), 0.9, 0.8]]; this.go2('carry', 'check', 1.2); break; }
+        if (weight) { sim.grabObj(weight); this.way = [[weight.x, 2.6], [this.at(11 + Math.random() * 2), 2.6], [this.at(11 + Math.random() * 2), 0.9, 0.8]]; this.go2('carry', 'check', 1.2); break; }
         if (!sp) { this.go('check', 2); break; }
         const ammo = sim.loaded(s);
         if (!ammo.length) { this.go('load', think * 0.5); break; }
@@ -49,7 +49,7 @@ export class Gunner {
       case 'load': {
         const sp = sim.leverSpots(s);
         if (!sp) { this.go('check'); break; }
-        const pool = sim.objects.filter((o) => this.mine(o) && ['rock', 'keg', 'halfblock'].includes(o.kind) && o.y < 1.6 && Math.hypot(o.vx, o.vy) < 1 && Math.abs(o.x) - sim.gap / 2 < 19.5 && !sim.loaded(s).includes(o));
+        const pool = sim.objects.filter((o) => this.mine(o) && ['rock', 'keg', 'halfblock'].includes(o.kind) && o.y < 1.6 && Math.hypot(o.vx, o.vy) < 1 && Math.abs(o.x) - sim.gap / 2 < 13.6 && !sim.loaded(s).includes(o));
         if (!pool.length) { this.go('check', 2); break; }
         const kegs = pool.filter((o) => o.kind === 'keg');
         const pick = kegs.length && Math.random() < 0.5 ? kegs[0] : pool.sort((a, b) => Math.abs(a.x - sp.seat.x) - Math.abs(b.x - sp.seat.x))[0];
@@ -94,7 +94,7 @@ export class Gunner {
           else if (this.h > REACH_H) {
             const c = this.cands; this.cands = null;
             if (!c.length) { this.fails++; this.go('check', 1); break; }
-            const king = sim.kings[-s], tx = (king && !king.gone ? king.x : -this.at(22)) + gauss() * this.skill.sigma * (this.shots < 2 ? 1.5 : 1);
+            const king = sim.kings[-s], tx = (king && !king.gone ? king.x : -this.at(16.3)) + gauss() * this.skill.sigma * (this.shots < 2 ? 1.5 : 1);
             const best = c.sort((a, b) => Math.abs(a.x - tx) - Math.abs(b.x - tx))[0];
             if (!sim.grabObj(this.weight)) { this.go('check', 1); break; }
             this.way = [[this.weight.x, Math.max(best.h, 4)], [best.sx, best.h, 0.1]];
