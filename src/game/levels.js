@@ -40,7 +40,7 @@ export const LEVELS = [
   {
     id: 'crown', name: 'The Last Crown', theme: 'night', gap: 48, heights: [0, 3], wind: -1.6, castle: 'citadel', par: [4, 6],
     ammo: { stone: 8, cluster: 3, fire: 2, bomb: 2, iron: 2 },
-    enemy: { castle: 'bastion', skill: 0.38, ammo: { stone: 99, cluster: 2, bomb: 1 } },
+    enemy: { castle: 'bastion', skill: 0.24, ammo: { stone: 99, cluster: 2, bomb: 1 } },
     home: 'keep',
     tip: 'The usurper himself. Bring everything.',
   },

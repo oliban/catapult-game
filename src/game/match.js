@@ -107,7 +107,10 @@ export class Match {
     if (this.phase === 'flight') {
       // keep a handle on a live shot so the camera and ability have something to follow
       if (this.shot?.gone) this.shot = w.shots()[0] || this.shot;
-      if (this.timer > 1 && (!w.busy() || this.timer > 13)) this._nextTurn();
+      // a settled battlefield ends the turn; so does a long tail of creaking rubble or fire
+      this.calm = w.busy() ? 0 : (this.calm || 0) + DT;
+      const spent = !w.shots().length;
+      if (this.timer > 1 && (this.calm > 0.35 || (spent && this.timer > 7) || this.timer > 11)) this._nextTurn();
     } else if (this.phase === 'aim' && this.shooter.gunner) {
       if (!this.plan && this.timer > 0.5) this.plan = this.shooter.gunner.aim(w, this.shooter.ammo);
       if (this.plan && this.timer > 1.8) {

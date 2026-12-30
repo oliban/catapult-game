@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 850 } });
+page.on('pageerror', (e) => console.log(e.stack));
+await page.goto('http://localhost:5188');
+await page.waitForFunction(() => window.__kf);
+await page.evaluate(() => window.__kf.playLevel(1));
+await page.waitForTimeout(2600);
+const pull = async () => { await page.mouse.move(600, 420); await page.mouse.down(); await page.mouse.move(420, 590, { steps: 6 }); };
+await pull(); await page.mouse.up(); await page.waitForTimeout(7000);
+await pull(); await page.mouse.move(450, 600); await page.waitForTimeout(300);
+await page.screenshot({ path: 'shots/aim.png' });
+await browser.close();

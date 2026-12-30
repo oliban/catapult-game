@@ -372,15 +372,20 @@ let drag = null, pan = null, keyAim = null, lastRatchet = 0;
 const humanTurn = () => mode !== 'menu' && !paused && !build && match.phase === 'aim' && !match.sides[match.turn].gunner;
 
 function cancelAim() { drag = null; keyAim = null; view.aim = null; }
-function setAim(angle, power) {
+function setAim(angle, power, from, to) {
+  const deg = (Math.atan2(Math.sin(angle), Math.abs(Math.cos(angle))) * 180) / Math.PI;
   const speed = MIN_SPEED + power * (MAX_SPEED - MIN_SPEED);
-  view.aim = { side: match.turn, angle, power, speed, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+  view.aim = { side: match.turn, angle, power, speed, deg, from, to, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
   if (Math.abs(power - lastRatchet) > 0.035) { lastRatchet = power; sfx.ratchet(power); }
 }
 function shoot() {
   const a = view.aim;
   cancelAim();
-  if (a && match.fire(a.vx, a.vy)) tipTimer = Math.min(tipTimer, 1);
+  const side = match.turn;
+  if (a && match.fire(a.vx, a.vy)) {
+    tipTimer = Math.min(tipTimer, 1);
+    if (a.from) view.lastPull[side] = { power: a.power, deg: a.deg, dx: a.to.x - a.from.x, dy: a.to.y - a.from.y };
+  }
 }
 
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -414,7 +419,7 @@ canvas.addEventListener('pointermove', (e) => {
   const len = Math.hypot(dx, dy), full = Math.min(innerWidth, innerHeight) * 0.36;
   const dir = -match.turn;
   if (len < 14 || dx * dir < 0) { view.aim = null; return; }
-  setAim(Math.atan2(dy, dx), clamp((len - 14) / full, 0, 1));
+  setAim(Math.atan2(dy, dx), clamp((len - 14) / full, 0, 1), drag, { x: e.clientX, y: e.clientY });
 });
 const up = () => {
   pan = null;

@@ -103,7 +103,7 @@ export class World {
   addShot(kind, side, x, y, vx, vy) {
     const a = AMMO[kind];
     const desc = RAPIER.ColliderDesc.ball(a.r).setDensity(a.mass / (Math.PI * a.r * a.r)).setFriction(0.7).setRestitution(0.12);
-    const s = this._add({ type: 'shot', kind, side, r: a.r, used: false, hit: false, rest: 0 }, desc, x, y, 0);
+    const s = this._add({ type: 'shot', kind, side, r: a.r, used: false, hit: false, rest: 0, after: 0 }, desc, x, y, 0);
     s.body.setLinvel({ x: vx, y: vy }, true);
     s.body.setAngvel(-vx * 0.25, true);
     return s;
@@ -288,7 +288,9 @@ export class World {
       if (o.type === 'shot') {
         const v = b.linvel();
         o.rest = o.hit && Math.hypot(v.x, v.y) < 1.2 ? o.rest + DT : 0;
-        if (o.rest > 1.4 || this.time - o.born > 12) {
+        if (o.hit) o.after += DT;
+        // spent shots vanish quickly so the next turn isn't held up by a boulder rolling about
+        if (o.rest > 0.6 || (o.after > 2.5 && Math.hypot(v.x, v.y) < 7) || o.after > 4.5 || this.time - o.born > 10) {
           this.events.push({ type: 'fizzle', x: o.x, y: o.y, kind: o.kind });
           this._remove(o);
         }

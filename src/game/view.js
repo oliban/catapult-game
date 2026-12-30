@@ -49,6 +49,7 @@ export class View {
     this.paths = { '-1': [], 1: [] };
     this.combo = 0;
     this.aim = null;
+    this.lastPull = { '-1': null, 1: null };
     this.ghost = null;
     this.frameOverview();
     this.cam.snap();
@@ -277,6 +278,7 @@ export class View {
     this.drawKingBars();
     fx.drawTexts(ctx, cam);
     this.drawShotPointer();
+    this.drawPull();
 
     this.post.render(this.scene, this.glow, {
       tint: theme.tint,
@@ -328,6 +330,36 @@ export class View {
       }
     }
     return travelled;
+  }
+
+  // the rubber band under your finger, with last shot's pull marked so you can repeat or adjust it
+  drawPull() {
+    const { ctx, cam } = this, m = this.match, a = this.aim;
+    if (this.quiet || m.phase !== 'aim' || m.sides[m.turn].gunner) return;
+    const text = (s, x, y, size = 15) => {
+      ctx.font = `700 ${size}px Cinzel, Georgia, serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(25,12,8,.85)'; ctx.strokeText(s, x, y);
+      ctx.fillStyle = '#fff'; ctx.fillText(s, x, y);
+    };
+    const last = this.lastPull[m.turn];
+    if (last) {
+      const p = m.world.launchPoint(m.turn), x = cam.screenX(p.x), y = cam.screenY(m.world.ground(m.turn)) + 22;
+      text(`last: ${Math.round(last.power * 100)}% at ${Math.round(last.deg)}°`, x, y, 13);
+    }
+    if (!a?.from) return;
+    const { from, to } = a;
+    const col = `hsl(${110 - a.power * 110},90%,60%)`;
+    if (last) { // where the previous drag ended, relative to this one
+      ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(from.x + last.dx, from.y + last.dy, 9, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.lineCap = 'round';
+    for (const [w, c] of [[9, 'rgba(25,12,8,.6)'], [5, col]]) {
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.beginPath(); ctx.arc(from.x, from.y, 6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(to.x, to.y, 12, 0, TAU); ctx.stroke();
+    text(`${Math.round(a.power * 100)}%  ${Math.round(a.deg)}°`, to.x, to.y + 34);
   }
 
   drawGhost() {
