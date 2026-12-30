@@ -11,6 +11,8 @@ import { sfx } from '../audio/index.js';
 import { PLAYER, FOE, RELOAD } from './match.js';
 import { Tape } from './replay.js';
 import { Town } from '../render/props.js';
+import { drawTrebuchet } from '../render/trebuchet.js';
+import { progressFor, powerFor, elevationAt } from './treb.js';
 
 export class View {
   constructor(canvas) {
@@ -53,6 +55,8 @@ export class View {
     this.combo = 0;
     this.booms = 0;
     this.praise = null;
+    this.machine = null; // what the player's hands are doing: { side, phase: 'load' | 'swing', load, s }
+    this.loosed = { '-1': null, 1: null };
     this.aim = null;
     this.lastPull = { '-1': null, 1: null };
     this.ghost = null;
@@ -68,7 +72,7 @@ export class View {
   // ---------- camera ----------
   bounds() {
     const w = this.match.world;
-    let x0 = w.launchPoint(PLAYER).x - 3.5, x1 = w.launchPoint(FOE).x + 3.5, top = 12;
+    let x0 = w.launchPoint(PLAYER).x - (this.trebuchet ? 6 : 3.5), x1 = w.launchPoint(FOE).x + (this.trebuchet ? 6 : 3.5), top = 12;
     for (const o of w.objects) {
       if (o.type === 'shot') continue;
       x0 = Math.min(x0, o.x - 1.6); x1 = Math.max(x1, o.x + 1.6);
@@ -118,7 +122,12 @@ export class View {
       this.town.react(w, e);
       switch (e.type) {
         case 'launch':
-          this.swing[e.side] = 1; this.wobble[e.side] = 1; this.combo = 0; this.hold = null; if (!m.realtime) this.manual = 0;
+          this.swing[e.side] = 1; this.wobble[e.side] = 1;
+          if (!this.loosed[e.side]?.fresh) {
+            const plan = m.realtime ? m.sides[e.side].plan : m.plan;
+            this.loosed[e.side] = plan ? { s: progressFor(plan.elevation), load: powerFor(plan.speed) } : { s: 0.78, load: 0.7 };
+          }
+          this.loosed[e.side].fresh = false; this.combo = 0; this.hold = null; if (!m.realtime) this.manual = 0;
           this.paths[e.side] = [];
           this.booms = 0;
           fx.dust(e.x, w.ground(e.side) + 0.3, 8, 0.8);
@@ -359,7 +368,9 @@ export class View {
       }
       // winch the empty arm down smoothly before the next stone appears in it
       this.armed[s] = loaded ? Math.min(1, this.armed[s] + dt * 2.2) : 0;
-      drawCatapult(ctx, s, p.x, w.ground(s), {
+      if (this.trebuchet) {
+        this.drawMachine(ctx, s, p.x, w.ground(s), loaded, mine);
+      } else drawCatapult(ctx, s, p.x, w.ground(s), {
         pull, swing: this.swing[s], wobble: this.wobble[s], ammo: loaded && this.armed[s] > 0.85 ? side.selected : null, ready: this.armed[s], now, active: mine && !this.quiet,
       });
       if (m.realtime && side.reload > 0) this.reloadRing(ctx, p.x, w.ground(s) + 5.2, 1 - side.reload / (side.gunner ? 8.5 - side.skill * 3.5 : RELOAD));
@@ -430,6 +441,7 @@ export class View {
       ctx.fillText('click to skip', W / 2, H - H * 0.03);
     }
     this.drawPull();
+    this.drawCue();
     this.drawTutorial();
 
     this.post.render(this.scene, this.glow, {
@@ -439,6 +451,29 @@ export class View {
       time: now,
       sat: this.slow > 0 ? 0.75 : 1.1,
     });
+  }
+
+  // where this side's trebuchet is in its cycle: in the player's hands, the computer's, following through or waiting
+  drawMachine(ctx, s, x, y, loaded, mine) {
+    const m = this.match, side = m.sides[s], held = this.machine?.side === s ? this.machine : null;
+    let swing = 0, load = 0.12, ammo = loaded && this.armed[s] > 0.85 ? side.selected : null, shake = 0;
+    const plan = side.gunner ? (m.realtime ? side.windup ? side.plan : null : m.phase === 'aim' && m.turn === s ? m.plan : null) : null;
+    if (held) {
+      load = held.load;
+      if (held.phase === 'swing') swing = held.s;
+      else shake = held.load < 1 ? 0.4 : 0;
+    } else if (plan) {
+      const k = m.realtime ? (1.3 - side.windup) / 1.3 : clamp((m.timer - 0.5) / 1.3, 0, 1);
+      load = 0.12 + (powerFor(plan.speed) - 0.12) * Math.min(1, k * 2);
+      swing = Math.max(0, k * 2 - 1) * progressFor(plan.elevation);
+    } else if (this.swing[s] > 0 && this.loosed[s]) {
+      // follow through, then winch back down
+      const l = this.loosed[s], w = this.swing[s];
+      swing = w > 0.45 ? l.s + (1.2 - l.s) * Math.min(1, (1 - w) / 0.55) : 1.2 * (w / 0.45);
+      load = l.load * Math.min(1, w * 2);
+      ammo = null;
+    }
+    drawTrebuchet(ctx, s, x, y, { s: swing, load, ammo, now: this.now, active: mine && !this.quiet, shake });
   }
 
   drawBalloon(ctx, gctx, b, now) {
@@ -459,9 +494,29 @@ export class View {
     drawBlob(gctx, '255,200,100', x, y, 2.2, 0.3);
   }
 
+  // over the machine: what to do with your hands right now
+  drawCue() {
+    const m = this.match, { ctx, cam } = this;
+    if (!this.trebuchet || this.quiet || m.phase !== 'aim' || m.sides[m.turn].gunner || this.playback) return;
+    const h = this.machine, taught = m.sides[m.turn].shots >= 3 && this.levelIndex !== 0;
+    if (!h && (taught || (m.realtime && m.sides[m.turn].reload > 0))) return;
+    const p = m.world.launchPoint(m.turn), x = cam.screenX(p.x), y = cam.screenY(m.world.ground(m.turn) + 11);
+    const line = !h ? 'HOLD to load rocks' : h.phase === 'load' ? `${Math.round(h.load * 100)}%  -  LET GO to swing` : 'CLICK to loose!';
+    const urgent = h?.phase === 'swing';
+    ctx.font = `900 ${urgent ? 26 : 18}px Cinzel, Georgia, serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(30,15,10,.85)';
+    const tx = clamp(x, 170, cam.W - 170);
+    ctx.strokeText(line, tx, y); ctx.fillStyle = urgent ? '#ffd23f' : '#fff'; ctx.fillText(line, tx, y);
+    if (h?.phase === 'load') {
+      ctx.fillStyle = 'rgba(20,10,8,.8)'; ctx.fillRect(tx - 82, y + 9, 164, 12);
+      ctx.fillStyle = `hsl(${110 - h.load * 110},90%,58%)`; ctx.fillRect(tx - 80, y + 11, 160 * h.load, 8);
+    }
+  }
+
   // shows a new player how to shoot
   drawTutorial() {
     const m = this.match;
+    if (this.trebuchet) return;
     if (this.quiet || this.levelIndex !== 0 || !m.cfg.campaign || m.sides[-1].shots || m.phase !== 'aim' || this.aim || m.timer < 0.5) return;
     const { ctx, cam } = this, k = (this.now % 2.4) / 2.4;
     const p = Math.min(1, Math.max(0, (k - 0.15) / 0.55)), e = p * p * (3 - 2 * p);
@@ -510,7 +565,7 @@ export class View {
   drawAim(gctx) {
     const a = this.aim, ctx = this.ctx;
     if (!a) return;
-    const w = this.match.world, p = w.launchPoint(a.side);
+    const w = this.match.world, p = a.origin || w.launchPoint(a.side);
     let x = p.x, y = p.y, vx = a.vx, vy = a.vy, travelled = 0, t = 0;
     const phase = (this.now * 2.5) % 1;
     let next = phase * 0.09;
@@ -541,7 +596,7 @@ export class View {
     const last = m.cfg.blind ? null : this.lastPull[m.turn];
     if (last) {
       const p = m.world.launchPoint(m.turn), x = cam.screenX(p.x), y = cam.screenY(m.world.ground(m.turn)) + 22;
-      text(`last: ${Math.round(last.power * 100)}% at ${Math.round(last.deg)}°`, x, y, 13);
+      text(this.trebuchet ? `last throw: ${Math.round(last.power * 100)}% rocks, loosed at ${Math.round(last.deg)}°` : `last: ${Math.round(last.power * 100)}% at ${Math.round(last.deg)}°`, x, y, 13);
     }
     if (!a?.from) return;
     const { from, to } = a;

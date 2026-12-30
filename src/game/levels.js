@@ -11,8 +11,8 @@ const ACT1 = [
     tip: 'Drag anywhere to draw the catapult back, then let go. Topple the red king.',
   },
   {
-    id: 'the-wall', foe: 0.08, balloons: [[-3, 15, 'stone']], name: 'Over the Wall', theme: 'noon', gap: 25, castle: 'outpost', par: [2, 4],
-    ammo: { stone: 8 },
+    id: 'the-wall', foe: 0.02, balloons: [[-3, 15, 'stone']], name: 'Over the Wall', theme: 'noon', gap: 25, castle: 'outpost', par: [2, 4],
+    ammo: { stone: 12 },
     tip: 'Click while the boulder flies to slam it straight down.',
   },
   {

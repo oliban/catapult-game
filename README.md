@@ -1,6 +1,6 @@
 # Kingfall
 
-A siege across a gorge: draw back your catapult, knock the enemy castle down and topple their king.
+A siege across a gorge: load your trebuchet, swing it, knock the enemy castle down and topple their king.
 
 ```sh
 npm install
@@ -23,3 +23,7 @@ npm test         # headless physics and rules tests
 When a king falls, the deciding blow is replayed in slow motion before the verdict (click, Space or Esc to skip).
 
 The campaign has three ranks, chosen on the map. **Knight** (default): from the second siege the enemy shoots back, no single shot can take more than 60% of a king's health, ammunition is tighter and the aiming arc is short. **Warlord** is harsher, and hides the trace of your last shot; **Squire** is the gentle version.
+
+## The trebuchet
+
+Hold to tumble rocks into the counterweight, let go to swing the arm, click to loose the sling. Loose early and the stone goes high; late and it goes flat; too late and it hammers your own doorstep. The main menu can swap back to a drag-to-aim slingshot.

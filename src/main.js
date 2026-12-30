@@ -3,6 +3,7 @@ import { DT, MIN_SPEED, MAX_SPEED, AMMO } from './sim/defs.js';
 import { Match, campaignConfig, RANKS, PLAYER, FOE } from './game/match.js';
 import { LEVELS, ACT_NAMES, PER_ACT } from './game/levels.js';
 import { CASTLE_NAMES } from './sim/castles.js';
+import { loadAfter, throwAt, releasePoint, LATEST, SWING_TIME } from './game/treb.js';
 import { campaignMap } from './ui/map.js';
 import { View } from './game/view.js';
 import { conquestConfig } from './game/conquest.js';
@@ -27,6 +28,7 @@ const duel = { skill: 0.5, field: 'noon', castle: 'keep', fortify: true, pace: '
 // ---------- progress ----------
 const load = () => { try { return JSON.parse(localStorage.getItem('kingfall.stars')) || {}; } catch { return {}; } };
 const rank = () => (RANKS[localStorage.getItem('kingfall.rank')] ? localStorage.getItem('kingfall.rank') : 'knight');
+const machine = () => (localStorage.getItem('kingfall.throw') === 'sling' ? 'sling' : 'treb');
 const saveStars = (id, n) => { const p = load(); p[id] = Math.max(n, p[id] || 0); localStorage.setItem('kingfall.stars', JSON.stringify(p)); };
 
 // ---------- little DOM helpers ----------
@@ -53,12 +55,14 @@ function banner(text) {
 // ---------- matches ----------
 function newMatch(cfg, theme, opts) {
   match?.dispose();
-  match = new Match(cfg);
+  match = new Match({ ...cfg, release: machine() === 'treb' ? releasePoint() : null });
   build = null;
   view.ghost = null;
   hud.hidden = mode === 'menu';
   canvas.classList.remove('build');
   view.levelIndex = null;
+  view.trebuchet = machine() === 'treb';
+  hands = null;
   view.attach(match, theme, opts);
   setAmbience(theme);
   paused = false;
@@ -101,7 +105,8 @@ function mainMenu() {
     button('Duel the computer', () => duelSetup(false), 'big'),
     button('Two players', () => duelSetup(true), 'big'),
     button('Workshop', workshop, 'big ghost'),
-    el('div', { class: 'row' }, button('How to play', howTo, 'small ghost'), musicButton(), muteButton()),
+    el('div', { class: 'row' }, button(machine() === 'treb' ? 'Machine: Trebuchet' : 'Machine: Slingshot', () => { localStorage.setItem('kingfall.throw', machine() === 'treb' ? 'sling' : 'treb'); mainMenu(); }, 'small ghost'),
+      button('How to play', howTo, 'small ghost'), musicButton(), muteButton()),
   );
 }
 
@@ -120,7 +125,7 @@ function howTo() {
   page('shade',
     el('h2', {}, 'How to play'),
     el('div', { class: 'panel help', html: `
-      <h3>Aim</h3>Drag anywhere to draw back the catapult, like a slingshot. The further you pull, the harder it throws. Release to fire; drag back to where you started to cancel. Keyboard: arrows aim, Enter fires.
+      <h3>The trebuchet</h3>Hold to tumble rocks into the counterweight: more rocks, longer throw. Let go and the great arm swings. Click again to loose the sling: early goes high, late goes flat, and too late hammers your own doorstep. With keys: hold Space, release, press again. (The menu can swap back to a drag-to-aim slingshot.)
       <h3>Strike</h3>While a shot is flying, click (or press Space) to use its trick.
       ${['stone', 'cluster', 'fire', 'bomb', 'iron'].map((k) => `<div class="ammo-line"><img src="${ammoIcon(k)}" alt=""> <b>${AMMO[k].name}</b> ${AMMO[k].hint.replace('Click in flight: ', '— ')}</div>`).join('')}
       <h3>Win</h3>Bring down the enemy king: hit him, drop his castle on him, set him alight, or knock him into the gorge.
@@ -167,7 +172,7 @@ function playLevel(i) {
   view.levelIndex = i;
   // the first siege that fires back, above Squire, says so
   const warn = lv.id === 'the-wall' && match.cfg.helm;
-  startHud(lv.name, warn ? 'They shoot back. A king\'s helm means no single shot can kill him: hit twice.' : lv.tip);
+  startHud(lv.name, warn ? 'They shoot back. A king\'s helm means no single shot can kill him: hit twice.' : i === 0 && view.trebuchet ? 'Hold to load rocks, let go to swing, click to loose. Topple the red king.' : lv.tip);
   banner(lv.name);
 }
 
@@ -254,7 +259,7 @@ function playDuel(two) {
 
 function beginBattle(name) {
   startHud(name, match.realtime ? 'No turns! Fire as soon as you are reloaded. Your shots can knock his out of the air.'
-    : mode === 'versus' ? 'Blue fires first. Take turns.' : 'Drag anywhere to aim. Destroy the red king before he finds yours.');
+    : mode === 'versus' ? 'Blue fires first. Take turns.' : view.trebuchet ? 'Hold to load, let go to swing, click to loose.' : 'Drag anywhere to aim. Destroy the red king before he finds yours.');
   banner(name);
 }
 
@@ -263,6 +268,46 @@ function workshop() {
   setup = workshop;
   newMatch({ gap: 27, endless: true, sides: { '-1': { castle: null, ammo: { stone: 99, cluster: 99, fire: 99, bomb: 99, iron: 99 } }, 1: { castle: 'keep', ammo: {} } } }, 'dusk');
   startBuild(FOE, Infinity);
+}
+
+// ---------- working the trebuchet ----------
+let hands = null; // { phase: 'load' | 'swing', held, s, load }
+function takeHold() {
+  if (hands?.phase === 'swing') return loose();
+  if (hands || !humanTurn() || (match.realtime && !match.ready(PLAYER))) return;
+  hands = view.machine = { side: match.turn, phase: 'load', held: 0, load: loadAfter(0), s: 0 };
+  view.manual = 0;
+  sfx.click();
+}
+function letGo() {
+  if (hands?.phase !== 'load') return;
+  hands.phase = 'swing';
+  sfx.launch();
+}
+function dropHands() { hands = view.machine = null; view.aim = null; }
+function loose() {
+  const h = hands;
+  if (!h || h.phase !== 'swing') return;
+  const t = throwAt(match.world, h.side, h.s, h.load);
+  dropHands();
+  view.loosed[h.side] = { s: h.s, load: h.load, fresh: true };
+  if (!match.fire(t.vx, t.vy, undefined, h.side, t.from)) return;
+  view.lastPull[h.side] = { power: h.load, deg: t.deg, dx: 0, dy: 0 };
+}
+function workMachine(dt) {
+  const h = hands;
+  if (!h) return;
+  if (!humanTurn() || h.side !== match.turn) return dropHands();
+  if (h.phase === 'load') {
+    const before = Math.floor(h.load * 9);
+    h.load = loadAfter((h.held += dt));
+    if (Math.floor(h.load * 9) > before) sfx.thud(5); // another rock into the basket
+    return;
+  }
+  h.s += dt / SWING_TIME;
+  if (h.s >= LATEST) return loose();
+  const t = throwAt(match.world, h.side, h.s, h.load);
+  view.aim = { side: h.side, vx: t.vx, vy: t.vy, origin: t.from, power: h.load, deg: t.deg, from: null };
 }
 
 // ---------- fortify / workshop building ----------
@@ -495,6 +540,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (match.phase === 'flight') { if (!match.sides[match.turn].gunner) match.ability(); return; }
   // real time: a press is the trick if you have a shot up and are still reloading
   if (match.realtime && !match.ready(PLAYER)) { match.ability(); return; }
+  if (view.trebuchet) { takeHold(); return; }
   if (humanTurn()) { drag = { x: e.clientX, y: e.clientY }; keyAim = null; view.manual = 0; }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -525,6 +571,7 @@ const up = (e) => {
   finger = null;
   pan = null;
   if (build?.moving) { build.moving = false; match.world.release(); }
+  letGo();
   if (drag) {
     drag = null;
     if (view.aim && humanTurn()) shoot();
@@ -537,6 +584,7 @@ canvas.addEventListener('pointercancel', (e) => {
   finger = null;
   pan = null;
   if (build?.moving) { build.moving = false; match.world.release(); }
+  if (hands?.phase === 'load') dropHands();
   cancelAim();
 });
 canvas.addEventListener('wheel', (e) => {
@@ -556,13 +604,21 @@ addEventListener('keydown', (e) => {
   if (k === 'n' || k === 'N') { toggleMusic(); return; }
   if (mode === 'menu') return;
   if (view.playback) { if (k === 'Escape' || k === ' ' || k === 'Enter') { e.preventDefault(); skipReplay(); } return; }
-  if (k === 'Escape') { if (drag) cancelAim(); else if (paused) resume(); else if (!ended) pauseMenu(); return; }
+  if (k === 'Escape') { if (hands) dropHands(); else if (drag) cancelAim(); else if (paused) resume(); else if (!ended) pauseMenu(); return; }
   if (build) {
     if (k === 'r' || k === 'R') build.rotated = !build.rotated;
     if (k === 'Enter') endBuild();
     return;
   }
   if (paused) return;
+  if (view.trebuchet && (k === ' ' || k === 'Enter')) {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (match.phase === 'flight' && !match.sides[match.turn].gunner) match.ability();
+    else if (!hands && match.realtime && !match.ready(PLAYER)) match.ability();
+    else takeHold();
+    return;
+  }
   if ((k === 'r' || k === 'R') && mode !== 'conquest') setup(); // too easy to throw away a long march by accident
   if (k === 'b' || k === 'B') rebuild();
   if (k >= '1' && k <= '9') { const kind = Object.keys(match.sides[match.turn].ammo)[+k - 1]; if (kind && (humanTurn() || match.realtime)) pickAmmo(kind); }
@@ -572,7 +628,7 @@ addEventListener('keydown', (e) => {
     else if (humanTurn() && view.aim) shoot();
     else if (match.realtime) match.ability();
   }
-  if (k.startsWith('Arrow') && humanTurn()) {
+  if (k.startsWith('Arrow') && !view.trebuchet && humanTurn()) {
     e.preventDefault();
     const dir = -match.turn;
     keyAim ||= { elev: 0.75, power: 0.55 };
@@ -585,6 +641,8 @@ addEventListener('keydown', (e) => {
   }
 });
 
+addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') letGo(); });
+
 // ---------- loop ----------
 let last = performance.now(), acc = 0, lastTurn = 0, endDelay = 0;
 function advance(dt) {
@@ -593,6 +651,7 @@ function advance(dt) {
     for (let n = 0; acc >= DT && n < 10; n++, acc -= DT) match.step();
     if (acc > DT * 10) acc = 0;
     view.update(dt);
+    if (mode !== 'menu') workMachine(dt);
   }
   if (build) updateGhost();
   if (mode === 'menu') {

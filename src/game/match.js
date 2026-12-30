@@ -13,6 +13,7 @@ export class Match {
   constructor(cfg) {
     this.cfg = cfg;
     this.world = new World({ gap: cfg.gap, heights: cfg.heights, obstacles: cfg.obstacles, wind: cfg.wind, seed: cfg.seed || 7 });
+    this.world.releaseAt = cfg.release;
     this.sides = {};
     for (const s of [PLAYER, FOE]) {
       const c = cfg.sides[s];
@@ -65,7 +66,7 @@ export class Match {
     return false;
   }
 
-  fire(vx, vy, kind, side = this.turn) {
+  fire(vx, vy, kind, side = this.turn, from) {
     const sd = this.sides[side];
     kind ||= sd.selected;
     if (this.phase !== 'aim' || !(sd.ammo[kind] > 0) || (this.realtime && sd.reload > 0)) return false;
@@ -73,7 +74,7 @@ export class Match {
     if (sp > MAX_SPEED) { vx *= MAX_SPEED / sp; vy *= MAX_SPEED / sp; }
     sd.ammo[kind]--;
     sd.shots++;
-    const shot = this.world.launch(side, kind, vx, vy);
+    const shot = this.world.launch(side, kind, vx, vy, from);
     if (this.realtime) {
       sd.reload = sd.gunner ? 8.5 - sd.skill * 3.5 : RELOAD;
       sd.shot = shot;

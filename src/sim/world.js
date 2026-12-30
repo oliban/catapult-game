@@ -46,7 +46,10 @@ export class World {
     const a = this.gap / 2 + 0.4, b = this.gap / 2 + TOWN_W - 0.6;
     return side < 0 ? [-b, -a] : [a, b];
   }
-  launchPoint(side) { return { x: this.at(side, CATAPULT_D), y: this.ground(side) + LAUNCH_H }; }
+  launchPoint(side) {
+    const m = this.releaseAt; // set when the machines are trebuchets: their slings are higher than a catapult's spoon
+    return { x: this.at(side, CATAPULT_D) - side * (m?.ahead || 0), y: this.ground(side) + (m?.up ?? LAUNCH_H) };
+  }
 
   _static(x, y, hx, hy) {
     const b = this.rw.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x, y));
@@ -126,9 +129,9 @@ export class World {
     return s;
   }
 
-  launch(side, kind, vx, vy) {
+  launch(side, kind, vx, vy, from) {
     for (const k of Object.values(this.kings).flat()) { k.taken = 0; k.saved = false; }
-    const p = this.launchPoint(side);
+    const p = from || this.launchPoint(side);
     const s = this.addShot(kind, side, p.x, p.y, vx, vy);
     this.events.push({ type: 'launch', x: p.x, y: p.y, side, kind });
     return s;

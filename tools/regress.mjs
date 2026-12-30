@@ -17,7 +17,7 @@ await page.touchscreen.tap(at.x, at.y); await wait(300);
 check(await m(() => window.__kf.match.world.objects.length) === before + 1, 'a tap places a piece');
 await page.getByRole('button', { name: 'Leave' }).click(); await wait(400);
 await m(() => window.__kf.playLevel(0)); await wait(900);
-await page.mouse.move(500, 400); await page.mouse.down(); await page.mouse.move(360, 520, { steps: 4 }); await page.mouse.up(); await wait(300);
+await page.mouse.move(500, 400); await page.mouse.down(); await wait(700); await page.mouse.up(); await wait(800); await page.mouse.down(); await page.mouse.up(); await wait(300);
 check(await m(() => window.__kf.match.sides[-1].shots) === 1, 'you can shoot after leaving the workshop');
 
 await m(() => { localStorage.setItem('kingfall.stars', JSON.stringify({ 'first-light': 3, ice: 2 })); window.__kf.levelSelect(); });

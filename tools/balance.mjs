@@ -2,6 +2,7 @@
 import { initPhysics } from '../src/sim/world.js';
 import { Match, campaignConfig } from '../src/game/match.js';
 import { LEVELS } from '../src/game/levels.js';
+import { releasePoint } from '../src/game/treb.js';
 import { Gunner } from '../src/sim/ai.js';
 import { DT } from '../src/sim/defs.js';
 await initPhysics();
@@ -10,7 +11,7 @@ for (const [i, lv] of LEVELS.entries()) {
   if (i < from - 1) continue;
   let wins = 0; const shots = []; let stars = [0, 0, 0, 0];
   for (let r = 0; r < runs; r++) {
-    const m = new Match({ ...campaignConfig(lv, rank), seed: 100 + r * 37 });
+    const m = new Match({ ...campaignConfig(lv, rank), seed: 100 + r * 37, release: releasePoint() });
     m.sides[-1].gunner = new Gunner(-1, skill, () => m.world.rand());
     for (let s = 0; s < 400 / DT && m.phase !== 'over'; s++) { m.step(); m.world.events.length = 0; }
     if (m.winner === -1) { wins++; shots.push(m.sides[-1].shots); }
