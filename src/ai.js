@@ -60,6 +60,8 @@ export class Gunner {
         if (!ammo.length) { this.go('load', think * 0.5); break; }
         this.unsettled = ammo.some((o) => Math.hypot(o.vx, o.vy) > 0.15) || Math.abs(sp.arm.body.angvel()) > 0.05 ? (this.unsettled || 0) + 1 : 0;
         if (this.unsettled && this.unsettled < 10) { this.go('check', 0.3); break; } // wait for the arm to settle, but not for ever
+        if (!this.rolled && ammo.length === 1 && ammo[0].kind === 'rock' && this.shots > 1 && Math.random() < (this.skill.sigma < 4 ? 0.2 : this.skill.sigma < 7 ? 0.1 : 0)) { sim.swap(ammo[0], 'firepot'); this.rolled = true; this.go('check', 0.6); break; } // now and then a fire pot
+        this.rolled = true;
         this.go('aim', think * 0.5);
         break;
       }
@@ -86,7 +88,7 @@ export class Gunner {
           if (!this.gh.step(150)) break;
           const r = this.gh.result; this.gh = null;
           const tol = 0.6 + this.skill.sigma * 0.35, max = this.skill.sigma < 2 ? 8 : this.skill.sigma < 5 ? 4 : 2;
-          if ((r && Math.abs(r.x - this.tx) < tol) || ++this.tries > max) { this.drop(); this.shots++; this.fails = 0; this.idle = 0; this.lastAim = r ? { x: r.x, y: r.y, t: sim.time } : null; this.go('check', 2.6 + think); break; }
+          if ((r && Math.abs(r.x - this.tx) < tol) || ++this.tries > max) { this.drop(); this.shots++; this.rolled = false; this.fails = 0; this.idle = 0; this.lastAim = r ? { x: r.x, y: r.y, t: sim.time } : null; this.go('check', 2.6 + think); break; }
           const short = !r || (r.x - this.tx) * s > 0, w = this.way[0] || this.last;
           if (this.wasShort !== undefined && this.wasShort !== short) this.nudge = Math.max(0.12, this.nudge * 0.5); // overshot the target: take smaller steps
           this.wasShort = short;

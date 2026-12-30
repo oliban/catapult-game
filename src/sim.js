@@ -414,7 +414,7 @@ export class Sim {
         const k = this.kings[-o.from];
         if (k && !k.dead && !k.gone) {
           const f = Math.min(1, 1.25 * (1 - Math.hypot(k.x - o.x, k.y - o.y) / SHOCK_R));
-          if (f > 0.08) this._hurt(k, f * Math.min(48, 30 + (0.5 * o.mass * dv * dv) / 1000 * 6));
+          if (f > 0.08) { this._hurt(k, f * Math.min(48, 30 + (0.5 * o.mass * dv * dv) / 1000 * 6)); k.body.applyImpulse({ x: -o.from * f * 2.2 * k.mass, y: f * 3.6 * k.mass }, true); k.body.applyTorqueImpulse(o.from * f * 0.5 * k.mass, true); } // and knocks him off his feet
         }
       }
       if (!o.flying) o.shot = false;
