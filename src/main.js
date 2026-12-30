@@ -620,7 +620,7 @@ function glowSprite(col) { // soft round light, drawn once per colour and reused
   g.addColorStop(0, `rgba(${col},1)`); g.addColorStop(1, `rgba(${col},0)`); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   return (sprites[col] = c);
 }
-const WINDOWS = [[-0.4, 12], [-2.6, 8.5], [1.8, 8.5], [-12.4, 8.5], [11.6, 8.5], [-8, 3.5], [6.5, 3.5]];
+const WINDOWS = [[-0.4, 12], [-2.6, 8.5], [1.8, 8.5], [-12.4, 8.5], [11.6, 8.5]]; // the low windows stay dark: they sat among the forts and read as loose blocks
 function drawLights() { // drawn after the ambient tint so they glow
   ctx.globalCompositeOperation = 'lighter';
   const glow = (x, y, r, a, col = '255,180,80') => { ctx.globalAlpha = Math.min(1, a); ctx.drawImage(glowSprite(col), x - r, y - r, r * 2, r * 2); ctx.globalAlpha = 1; };
