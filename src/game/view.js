@@ -168,6 +168,10 @@ export class View {
         case 'hurt':
           if (e.power >= 3) { fx.text(e.x, e.y + 1.6, `-${Math.round(Math.min(e.power, 100))}`, '#ff6b5e', 1.2); this.play('hurt'); fx.spray('spark', e.x, e.y, 8, 5, { decay: 1.6, size: 0.1 }); }
           break;
+        case 'helm':
+          if (!this.quiet) fx.text(e.x, e.y + 2.6, 'THE HELM HOLDS!', '#cfe0ff', 1.1);
+          this.play('stone');
+          break;
         case 'kingdown': {
           fx.crown(e.x, e.y);
           this.play('kingdown');
@@ -495,7 +499,7 @@ export class View {
 
   drawPaths() {
     const m = this.match, ctx = this.ctx;
-    if (m.phase !== 'aim' || this.quiet) return;
+    if (m.phase !== 'aim' || this.quiet || m.cfg.blind) return;
     const side = m.turn;
     if (m.sides[side].gunner) return;
     ctx.fillStyle = 'rgba(255,255,255,.4)';
@@ -534,7 +538,7 @@ export class View {
       ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(25,12,8,.85)'; ctx.strokeText(s, x, y);
       ctx.fillStyle = '#fff'; ctx.fillText(s, x, y);
     };
-    const last = this.lastPull[m.turn];
+    const last = m.cfg.blind ? null : this.lastPull[m.turn];
     if (last) {
       const p = m.world.launchPoint(m.turn), x = cam.screenX(p.x), y = cam.screenY(m.world.ground(m.turn)) + 22;
       text(`last: ${Math.round(last.power * 100)}% at ${Math.round(last.deg)}°`, x, y, 13);

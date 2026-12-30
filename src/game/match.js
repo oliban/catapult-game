@@ -26,6 +26,7 @@ export class Match {
         skill: c.ai,
       };
     }
+    this.world.helm = cfg.helm || 0;
     this.world.armor = { [PLAYER]: cfg.guard || 1, [FOE]: cfg.armor || 1 };
     cfg.build?.(this.world);
     cfg.campaign?.extra?.(this.world);
@@ -202,20 +203,20 @@ export class Match {
 // How hard the campaign hits back. A Squire is only shot at where the story calls for it.
 export const RANKS = {
   squire: { name: 'Squire', ammo: 1 },
-  knight: { name: 'Knight', ammo: 0.75, bonus: 0, armor: 1.7 },
-  warlord: { name: 'Warlord', ammo: 0.65, bonus: 0.18, armor: 2.2 },
+  knight: { name: 'Knight', ammo: 0.85, bonus: 0.18, armor: 1.3, helm: 60 },
+  warlord: { name: 'Warlord', ammo: 0.75, bonus: 0.32, armor: 1.6, helm: 50 },
 };
 
 // seconds of flight the aiming arc shows
 function arcFor(index, rank) {
-  if (rank === 'squire' || index < 2) return 1.15;
-  if (rank === 'warlord') return index < 8 ? 0.5 : 0.35;
-  return index < 8 ? 0.75 : 0.55;
+  if (rank === 'squire' || index < 1) return 1.15;
+  if (rank === 'warlord') return index < 8 ? 0.32 : 0.22;
+  return index < 8 ? 0.55 : 0.38;
 }
 
 export function campaignConfig(lv, rank = 'knight') {
   const r = RANKS[rank] || RANKS.knight, index = LEVELS.findIndex((l) => l.id === lv.id);
-  const ammo = Object.fromEntries(Object.entries(lv.ammo).map(([k, n]) => [k, Math.max(1, Math.round(n * (index < 2 ? 1 : r.ammo)))]));
+  const ammo = Object.fromEntries(Object.entries(lv.ammo).map(([k, n]) => [k, Math.max(1, Math.round(n * (index < 1 ? 1 : r.ammo)))]));
   // from the fourth siege on, anyone above a squire is shot back at
   let enemy = lv.enemy;
   if (rank !== 'squire' && lv.foe != null) {
@@ -231,7 +232,9 @@ export function campaignConfig(lv, rank = 'knight') {
     gusts: lv.gusts,
     guard: index >= PER_ACT && rank !== 'warlord' ? 1.8 : 1, // past the first act your own king is better armoured
     arc: arcFor(index, rank),
-    armor: index < 2 ? 1 : r.armor ? r.armor * (lv.helm || 1) : 1, // the enemy king wears a better helm
+    armor: index < 1 ? 1 : r.armor ? r.armor * (lv.helm || 1) : 1,
+    helm: index < 1 ? 0 : r.helm || 0, // the most any one shot can take from a king
+    blind: rank === 'warlord', // no trace of your last shot // the enemy king wears a better helm
     campaign: lv,
     sides: {
       '-1': { castle: enemy ? lv.home || 'keep' : null, ammo },

@@ -127,6 +127,7 @@ export class World {
   }
 
   launch(side, kind, vx, vy) {
+    for (const k of Object.values(this.kings).flat()) { k.taken = 0; k.saved = false; }
     const p = this.launchPoint(side);
     const s = this.addShot(kind, side, p.x, p.y, vx, vy);
     this.events.push({ type: 'launch', x: p.x, y: p.y, side, kind });
@@ -187,15 +188,15 @@ export class World {
 
   explode(x, y, { r, power, push, fire = false }) {
     this.events.push({ type: fire ? 'firebomb' : 'explosion', x, y, r });
-    for (const o of this.objects.slice()) {
     this._cookOff(x, y, r);
+    for (const o of this.objects.slice()) {
       if (o.gone) continue;
       const p = o.body.translation();
       const dx = p.x - x, dy = p.y - y, d = Math.hypot(dx, dy);
       const reach = r + (o.type === 'piece' ? Math.max(o.w, o.h) * 0.35 : 0.3);
-      if (d > reach) continue;
       // flames find powder a little further out than the blow itself carries
       if (fire && this.armed && o.mat === 'powder' && d <= reach + 1.2) this.ignite(o);
+      if (d > reach) continue;
       const f = 1 - (d / reach) * 0.75;
       const nx = d > 0.01 ? dx / d : 0, ny = d > 0.01 ? dy / d : 1;
       const imp = push * f * Math.min(1, o.mass / 60 + 0.25);
@@ -207,7 +208,6 @@ export class World {
     }
   }
 
-  _burst(shot) {
   // supply balloons with powder aboard, and powder bombs in flight, are set off by anything nearby that burns or bursts
   _cookOff(x, y, r) {
     if (!this.armed) return;
@@ -220,6 +220,7 @@ export class World {
     for (const s of this.objects.filter((o) => o.type === 'shot' && o.kind === 'bomb' && !o.gone && near(o, o.r))) if (!s.gone) this._burst(s);
   }
 
+  _burst(shot) {
     const { x, y } = shot.body.translation();
     this._remove(shot);
     this.explode(x, y, AMMO[shot.kind].burst);
@@ -231,11 +232,11 @@ export class World {
     for (const o of burning) {
       o.burn += DT;
       o.dmg += o.tough * BURN_DPS * DT;
-      if (o.burn < SPREAD_EVERY) continue;
       if (o.mat === 'powder' && o.burn >= FUSE) o.dmg = Math.max(o.dmg, o.tough);
       // powder beside a flame needs no luck to catch
       for (const n of this.objects) if (n.mat === 'powder' && !n.gone && !n.burn && Math.hypot(n.x - o.x, n.y - o.y) < Math.max(o.w, o.h) / 2 + 1) this.ignite(n);
       this._cookOff(o.x, o.y, Math.max(o.w, o.h) / 2);
+      if (o.burn < SPREAD_EVERY) continue;
       o.burn -= SPREAD_EVERY;
       if (this.rand() < 0.45) continue;
       const reach = Math.max(o.w, o.h) / 2 + 0.6;
@@ -251,7 +252,20 @@ export class World {
 
   _hurt(k, dmg, quiet = false) {
     if (k.dead || !this.armed || this.decided) return;
-    dmg /= this.armor?.[k.side] || 1;
+    // falling into the gorge is beyond any helm
+    if (dmg < 1000) {
+      dmg /= this.armor?.[k.side] || 1;
+      if (this.helm) {
+        const room = this.helm - (k.taken || 0);
+        if (dmg > room) {
+          if (!k.saved && !quiet) this.events.push({ type: 'helm', x: k.x, y: k.y, side: k.side });
+          k.saved = true;
+          dmg = Math.max(0, room);
+        }
+        if (dmg <= 0) return;
+        k.taken = (k.taken || 0) + dmg;
+      }
+    }
     k.hp = Math.max(0, k.hp - dmg);
     k.lastHurt = this.time;
     if (!quiet) { k.hurtT = 0.4; this.events.push({ type: 'hurt', x: k.x, y: k.y, power: dmg, side: k.side }); }

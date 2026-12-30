@@ -166,7 +166,8 @@ function playLevel(i) {
   newMatch(campaignConfig(lv, rank()), lv.theme);
   view.levelIndex = i;
   // the first siege that fires back, above Squire, says so
-  startHud(lv.name, lv.id === 'stilts' && match.sides[FOE].gunner ? 'They shoot back now. Your castle and your king stand behind you.' : lv.tip);
+  const warn = lv.id === 'the-wall' && match.cfg.helm;
+  startHud(lv.name, warn ? 'They shoot back. A king\'s helm means no single shot can kill him: hit twice.' : lv.tip);
   banner(lv.name);
 }
 
@@ -391,7 +392,7 @@ function updateHud(dt) {
   const windText = w.wind ? `Wind ${w.wind > 0 ? '→' : '←'} ${Math.abs(w.wind).toFixed(1)}` : 'No wind';
   const score = mode === 'campaign' ? ` · Score ${m.score.toLocaleString('en')}` : mode === 'conquest' ? ` · Score ${(run.score + m.score).toLocaleString('en')}` : '';
   const turn = m.realtime ? ' · Blitz' : mode === 'versus' || mode === 'duel' ? ` · ${m.turn === PLAYER ? (mode === 'duel' ? 'Your turn' : "Blue's turn") : mode === 'duel' ? 'Enemy turn' : "Red's turn"}` : '';
-  hudRefs.sub.textContent = windText + score + turn;
+  hudRefs.sub.textContent = (mode === 'campaign' ? `${RANKS[rank()].name} · ` : '') + windText + score + turn;
 
   const human = !m.sides[m.turn].gunner ? m.turn : PLAYER;
   const sd = m.sides[human];

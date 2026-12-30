@@ -11,12 +11,12 @@ const ACT1 = [
     tip: 'Drag anywhere to draw the catapult back, then let go. Topple the red king.',
   },
   {
-    id: 'the-wall', balloons: [[-3, 15, 'stone']], name: 'Over the Wall', theme: 'noon', gap: 25, castle: 'outpost', par: [2, 4],
+    id: 'the-wall', foe: 0.08, balloons: [[-3, 15, 'stone']], name: 'Over the Wall', theme: 'noon', gap: 25, castle: 'outpost', par: [2, 4],
     ammo: { stone: 8 },
     tip: 'Click while the boulder flies to slam it straight down.',
   },
   {
-    id: 'powder', balloons: [[2, 19, 'bomb']], name: 'The Powder Works', theme: 'sunset', gap: 28, castle: 'powderworks', par: [1, 3],
+    id: 'powder', foe: 0.1, balloons: [[2, 19, 'bomb']], name: 'The Powder Works', theme: 'sunset', gap: 28, castle: 'powderworks', par: [1, 3],
     ammo: { stone: 3, fire: 2 },
     tip: 'Powder kegs explode. Fire pots set wood alight: press 1-5 to switch ammunition.',
   },
