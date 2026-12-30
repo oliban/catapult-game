@@ -1,7 +1,8 @@
 import { initPhysics } from './sim/world.js';
 import { DT, MIN_SPEED, MAX_SPEED, AMMO } from './sim/defs.js';
 import { Match, campaignConfig, RANKS, PLAYER, FOE } from './game/match.js';
-import { LEVELS } from './game/levels.js';
+import { LEVELS, ACT_NAMES, PER_ACT } from './game/levels.js';
+import { CASTLE_NAMES } from './sim/castles.js';
 import { campaignMap } from './ui/map.js';
 import { View } from './game/view.js';
 import { conquestConfig } from './game/conquest.js';
@@ -72,7 +73,6 @@ const FIELDS = {
   storm: { name: 'Stormbreak', gap: 32, wind: 2.8 },
   night: { name: 'Moonlit Chasm', gap: 37, wind: 0, obstacles: [{ x: 0, y: -14, w: 6, h: 44 }] },
 };
-const CASTLE_NAMES = { keep: 'Keep', outpost: 'Outpost', powderworks: 'Powder Works', icespire: 'Frostspire', bastion: 'Bastion', citadel: 'Citadel' };
 const ARSENAL = { stone: 99, cluster: 3, fire: 3, bomb: 2, iron: 2 };
 
 function demo() {
@@ -129,30 +129,37 @@ function howTo() {
   );
 }
 
+let shownAct = null;
 const mapFits = () => innerWidth >= 760 && innerHeight >= 560;
 // turning the phone or resizing the window swaps between map and list
 addEventListener('resize', () => {
   if (screen.querySelector(mapFits() ? '.campaign.as-list' : '.campaign.as-map')) levelSelect();
 });
 
-function levelSelect() {
+function levelSelect(act) {
   const got = load();
   const open = (i) => i === 0 || got[LEVELS[i].id] > 0 || got[LEVELS[i - 1].id] > 0; // won levels stay open when new ones are added
   const pick = (i) => { unlockAudio(); sfx.click(); playLevel(i); };
   const total = LEVELS.reduce((n, lv) => n + (got[lv.id] || 0), 0);
   // small screens get a plain list, where the names stay readable
-  const list = () => el('div', { class: 'levels' }, LEVELS.map((lv, i) => el('button', { class: 'panel card', disabled: !open(i), onclick: () => pick(i) },
-    el('div', { class: 'num' }, open(i) ? String(i + 1) : '🔒'), el('div', { class: 'name' }, lv.name), stars(got[lv.id] || 0))));
+  // start on the act holding the furthest open siege
+  act ??= shownAct ?? Math.floor(LEVELS.reduce((far, _, i) => (open(i) ? i : far), 0) / PER_ACT);
+  shownAct = act;
+  const first = act * PER_ACT, levels = LEVELS.slice(first, first + PER_ACT);
+  const list = () => el('div', { class: 'levels' }, levels.map((lv, i) => el('button', { class: 'panel card', disabled: !open(first + i), onclick: () => pick(first + i) },
+    el('div', { class: 'num' }, open(first + i) ? String(first + i + 1) : '🔒'), el('div', { class: 'name' }, lv.name), stars(got[lv.id] || 0))));
   page(`shade campaign ${mapFits() ? 'as-map' : 'as-list'}`,
     el('h2', {}, 'Campaign'),
     el('div', { class: 'tagline' }, `★ ${total} of ${LEVELS.length * 3}`),
     el('div', { class: 'seg' }, Object.entries(RANKS).map(([k, r]) => button(r.name, () => { localStorage.setItem('kingfall.rank', k); levelSelect(); }, `small ghost ${rank() === k ? 'on' : ''}`))),
-    mapFits() ? campaignMap(LEVELS, got, open, el, pick) : list(),
+    el('div', { class: 'seg' }, ACT_NAMES.map((name, i) => button(`Act ${name}`, () => levelSelect(i), `small ghost ${i === act ? 'on' : ''}`))),
+    mapFits() ? campaignMap(levels, got, (i) => open(first + i), el, (i) => pick(first + i), first, act === ACT_NAMES.length - 1) : list(),
     button('Back', mainMenu, 'ghost'),
   );
 }
 
 function playLevel(i) {
+  shownAct = Math.floor(i / PER_ACT);
   mode = 'campaign';
   setup = () => playLevel(i);
   const lv = LEVELS[i];

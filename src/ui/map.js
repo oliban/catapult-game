@@ -40,7 +40,8 @@ function scenery(levels) {
 
 const castle = (x, y, color) => `<g transform="translate(${x} ${y})" fill="${color}" stroke="#2a1608" stroke-width="2"><path d="M-30 4 V-30 h8 v7 h6 v-7 h8 v16 h16 v-16 h8 v7 h6 v-7 h8 V4 Z"/><path d="M-6 4 v-10 a6 6 0 0 1 12 0 v10 Z" fill="#2a1608"/></g>`;
 
-export function campaignMap(levels, got, open, el, pick) {
+// `open` and `pick` take an index within this act; `first` is the number of the act's first siege
+export function campaignMap(levels, got, open, el, pick, first = 0, final = false) {
   const reached = levels.reduce((last, _, i) => (open(i) ? i : last), 0);
   const svg = `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">
     <defs>${Object.entries(LAND).map(([k, c]) => `<radialGradient id="land-${k}"><stop offset="0" stop-color="${c}" stop-opacity=".95"/><stop offset=".6" stop-color="${c}" stop-opacity=".6"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('')}</defs>
@@ -52,9 +53,9 @@ export function campaignMap(levels, got, open, el, pick) {
   </svg>`;
   const nodes = levels.map((lv, i) => {
     const can = open(i), n = got[lv.id] || 0, [x, y] = SPOTS[i] || SPOTS.at(-1);
-    const cls = ['card', 'node', lv.enemy && 'foe', i === reached && !n && 'here', i === levels.length - 1 && 'last'].filter(Boolean).join(' ');
+    const cls = ['card', 'node', lv.enemy && 'foe', i === reached && !n && 'here', final && i === levels.length - 1 && 'last'].filter(Boolean).join(' ');
     return el('button', { class: cls, disabled: !can, style: `left:${x / W * 100}%;top:${y / H * 100}%`, title: lv.name, onclick: () => pick(i) },
-      el('span', { class: 'seal' }, can ? String(i + 1) : '🔒'),
+      el('span', { class: 'seal' }, can ? String(first + i + 1) : '🔒'),
       el('span', { class: 'stars', html: '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>` }),
       el('span', { class: 'name' }, lv.name));
   });

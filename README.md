@@ -8,7 +8,7 @@ npm run dev      # then open the printed URL (port 5188 by default)
 npm test         # headless physics and rules tests
 ```
 
-- **Campaign:** fifteen sieges with three-star scoring.
+- **Campaign:** 45 sieges in three acts with three-star scoring.
 - **Conquest:** an endless march through random castles, spoils and a high score.
 - Supply balloons over the gorge drop bonus ammunition when shot.
 - **Duel** the computer (three difficulties) or a friend, after fortifying your castle. Against the computer you can also play **Blitz**: no turns, fire whenever you're reloaded.

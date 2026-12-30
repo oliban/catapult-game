@@ -1,3 +1,5 @@
+import { MORE_CASTLES } from './castles2.js';
+
 // Castle building kit. `d` is always metres back from the gorge edge, `y` metres above that side's ground,
 // so the same castle can be built on either side.
 
@@ -34,6 +36,9 @@ export function builder(world, side) {
   };
   return b;
 }
+
+// The castles offered in duels, which the computer knows how to fortify.
+export const CASTLE_NAMES = { keep: 'Keep', outpost: 'Outpost', powderworks: 'Powder Works', icespire: 'Frostspire', bastion: 'Bastion', citadel: 'Citadel' };
 
 // Ready-made castles used by the campaign, duels and tests. Each places at least one king.
 export const CASTLES = {
@@ -173,4 +178,5 @@ export const CASTLES = {
     b.tower('wood', 20.5, 2, 2.6);
     b.keg(20.5, 5.24);
   },
+  ...MORE_CASTLES,
 };

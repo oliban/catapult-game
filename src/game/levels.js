@@ -1,5 +1,10 @@
 // The campaign. `foe` is how well the enemy shoots (Knight rank); `ammo` is what you get (before rank cuts); `par` is the most shots that still earns 3 and 2 stars.
-export const LEVELS = [
+import { ACT2, ACT3 } from './acts.js';
+
+export const ACT_NAMES = ['I · The Gorge', 'II · The Frozen March', "III · The Usurper's Realm"];
+export const PER_ACT = 15;
+
+const ACT1 = [
   {
     id: 'first-light', name: 'First Light', theme: 'dawn', gap: 20, castle: 'shack', par: [2, 4],
     ammo: { stone: 8 },
@@ -88,10 +93,12 @@ export const LEVELS = [
     tip: 'The last guardian of the crown. He shoots back.',
   },
   {
-    id: 'crown', foe: 0.56, balloons: [[-8, 18, 'bomb'], [9, 23, 'iron']], name: 'The Last Crown', theme: 'night', gap: 38, heights: [0, 3], wind: -1.6, castle: 'citadel', par: [4, 6],
+    id: 'crown', foe: 0.56, balloons: [[-8, 18, 'bomb'], [9, 23, 'iron']], name: 'The Champion', theme: 'night', gap: 38, heights: [0, 3], wind: -1.6, castle: 'citadel', par: [4, 6],
     ammo: { stone: 8, cluster: 3, fire: 2, bomb: 2, iron: 2 },
     enemy: { castle: 'bastion', skill: 0.34, ammo: { stone: 99, cluster: 2, bomb: 1 } },
     home: 'keep',
-    tip: 'The usurper himself. Bring everything.',
+    tip: "The usurper's champion guards the way north.",
   },
 ];
+
+export const LEVELS = [...ACT1, ...ACT2, ...ACT3];

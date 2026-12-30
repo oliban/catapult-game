@@ -3,7 +3,7 @@ import { World } from '../sim/world.js';
 import { builder, CASTLES } from '../sim/castles.js';
 import { Gunner } from '../sim/ai.js';
 import { DT, MAX_SPEED } from '../sim/defs.js';
-import { LEVELS } from './levels.js';
+import { LEVELS, PER_ACT } from './levels.js';
 
 export const PLAYER = -1, FOE = 1;
 export const RELOAD = 4.5; // seconds between your shots in a real-time battle
@@ -26,11 +26,12 @@ export class Match {
         skill: c.ai,
       };
     }
-    this.world.armor = { [FOE]: cfg.armor || 1 };
+    this.world.armor = { [PLAYER]: cfg.guard || 1, [FOE]: cfg.armor || 1 };
     cfg.build?.(this.world);
     cfg.campaign?.extra?.(this.world);
     for (const [x, y, reward] of cfg.balloons || []) this.world.addBalloon(x, y, reward);
     this.world.settle(2);
+    this._gust();
     this.turn = PLAYER;
     this.phase = 'aim'; // build | aim | flight | over
     this.timer = 0;
@@ -121,9 +122,15 @@ export class Match {
     if (!(this.shooter.ammo[this.shooter.selected] > 0)) {
       this.shooter.selected = Object.keys(this.shooter.ammo).find((k) => this.shooter.ammo[k] > 0);
     }
+    this._gust();
     this.phase = 'aim';
     this.timer = 0;
     this.plan = null;
+  }
+
+  // a gale that shifts after every shot
+  _gust() {
+    if (this.cfg.gusts) this.world.wind = Math.round((this.world.rand() * 2 - 1) * this.cfg.gusts * 10) / 10;
   }
 
   _attacker() { return this.cfg.campaign ? PLAYER : this.turn; }
@@ -212,7 +219,7 @@ export function campaignConfig(lv, rank = 'knight') {
   // from the fourth siege on, anyone above a squire is shot back at
   let enemy = lv.enemy;
   if (rank !== 'squire' && lv.foe != null) {
-    const extra = index >= 11 ? { cluster: 2, bomb: 1 } : index >= 7 ? { fire: 2 } : {};
+    const extra = lv.foe >= 0.55 ? { cluster: 1, bomb: 1 } : lv.foe >= 0.42 ? { cluster: 2 } : lv.foe >= 0.24 ? { fire: 2 } : {};
     enemy = { skill: Math.min(0.85, lv.foe + r.bonus), ammo: { stone: 99, ...extra } };
   }
   return {
@@ -221,6 +228,8 @@ export function campaignConfig(lv, rank = 'knight') {
     obstacles: lv.obstacles,
     balloons: lv.balloons,
     wind: lv.wind || 0,
+    gusts: lv.gusts,
+    guard: index >= PER_ACT && rank !== 'warlord' ? 1.8 : 1, // past the first act your own king is better armoured
     arc: arcFor(index, rank),
     armor: index < 2 ? 1 : r.armor ? r.armor * (lv.helm || 1) : 1, // the enemy king wears a better helm
     campaign: lv,

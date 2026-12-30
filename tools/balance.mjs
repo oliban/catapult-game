@@ -5,8 +5,9 @@ import { LEVELS } from '../src/game/levels.js';
 import { Gunner } from '../src/sim/ai.js';
 import { DT } from '../src/sim/defs.js';
 await initPhysics();
-const runs = +(process.argv[2] || 20), skill = +(process.argv[3] || 0.45), rank = process.argv[4] || 'knight';
+const runs = +(process.argv[2] || 20), skill = +(process.argv[3] || 0.45), rank = process.argv[4] || 'knight', from = +(process.argv[5] || 1);
 for (const [i, lv] of LEVELS.entries()) {
+  if (i < from - 1) continue;
   let wins = 0; const shots = []; let stars = [0, 0, 0, 0];
   for (let r = 0; r < runs; r++) {
     const m = new Match({ ...campaignConfig(lv, rank), seed: 100 + r * 37 });
