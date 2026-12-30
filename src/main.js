@@ -499,6 +499,7 @@ function handleEvents() {
       burst(ev.x, ev.y, 12, wood ? 'wood' : 'stone', 5); fx('dust', ev.x, ev.y, 5);
       for (let i = 0; i < 3; i++) part('smoke', ev.x, ev.y, rnd(1, -1), rnd(1.5, 0.4), { g: -1, decay: 0.6, size: 0.4 });
       shake = Math.max(shake, 0.15); sfx(wood ? 'wood' : 'stone', { ...p, power: 0.6 });
+      if (phase === 'play' && G.mode !== 'sandbox' && ev.x * -ME > gap / 2 + 13 && now - (stats.callT || -9) > 1.5 && ['plank', 'longplank', 'block'].includes(ev.kind)) { stats.callT = now; stats.breaks = (stats.breaks || 0) + 1; float(ev.kind === 'block' ? ['Crack!', 'Wall breached!', 'Smash!'][stats.breaks % 3] : 'Roof down!', ev.x, ev.y + 1, '#ffffff', 0.9); }
     } else if (ev.type === 'splash') { burst(ev.x, ev.y, 14, 'water', 7); sfx('splash', p); if (Math.random() < 0.3) quip(Math.random() < 0.5 ? 1 : -1, ['Splash!', 'Fish food.', 'Into the drink!', 'Missed!']); }
     else if (ev.type === 'boom') { fx('boom', ev.x, ev.y); fires.push({ x: ev.x, y: Math.max(0.1, ev.y - 0.4), t: 7 }); stirFolk('panic', 0, ev.x); if (ev.y < 3 && Math.abs(ev.x) > gap / 2) scorch.push({ x: ev.x, r: 2.6 }); quip(Math.sign(ev.x) || 1, ['My roof!', 'Fire! FIRE!', 'Who lit that?!', 'Not the powder!']); shake = 0.9; flash = Math.max(flash, 0.35); sfx('boom', { ...p, power: 1 }); }
     else if (ev.type === 'poof') fx('poof', ev.x, ev.y);
