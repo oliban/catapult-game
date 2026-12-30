@@ -222,7 +222,7 @@ export function drawShot(ctx, kind, r, now, spinSafeNow = now) {
 }
 
 // ---------- the catapult (world space, y up). pull 0..1, swing 0..1 ----------
-export function drawCatapult(ctx, side, x, y, { pull, swing, wobble, ammo, now, active }) {
+export function drawCatapult(ctx, side, x, y, { pull, swing, wobble, ammo, ready = ammo ? 1 : 0, now, active }) {
   const t = TEAM[side], dir = -side; // the way it throws
   ctx.save();
   ctx.translate(x, y);
@@ -240,11 +240,11 @@ export function drawCatapult(ctx, side, x, y, { pull, swing, wobble, ammo, now, 
   beam(-0.3, 0.6, 0.35, 2.55, 0.26, '#6f4522');
   beam(1.2, 0.6, 0.35, 2.55, 0.26, '#6f4522');
 
-  // arm: rests upright-forward after a throw, winds back as you pull
-  const rest = 1.25, cocked = 2.95;
+  // arm: stands upright when empty, is winched down to take a shot, and draws further back as you pull
+  const upright = 1.25, loaded = 2.6, full = 3.12;
   const thrown = 1.05;
-  let a = rest + (cocked - rest) * pull;
-  if (swing > 0) a = thrown + (rest - thrown) * (1 - swing);
+  let a = upright + (loaded - upright) * ready + (full - loaded) * pull;
+  if (swing > 0.45) a = thrown + (upright - thrown) * (1 - swing);
   a += Math.sin(now * 28) * wobble * 0.14;
   const px = 0.35, py = 2.3, len = 2.5;
   const tx = px + Math.cos(a) * len, ty = py + Math.sin(a) * len;
@@ -256,14 +256,23 @@ export function drawCatapult(ctx, side, x, y, { pull, swing, wobble, ammo, now, 
   // counterweight
   ctx.fillStyle = '#4b4650'; ctx.strokeStyle = '#1b1418'; ctx.lineWidth = 0.08;
   ctx.beginPath(); ctx.roundRect(bx - 0.45, by - 0.75, 0.9, 0.75, 0.12); ctx.fill(); ctx.stroke();
-  // sling cup and the loaded shot
-  ctx.fillStyle = '#5a3a1c';
-  ctx.beginPath(); ctx.arc(tx, ty, 0.42, a - Math.PI * 0.95, a + Math.PI * 0.05); ctx.fill(); ctx.stroke();
+  // the spoon: it opens towards the direction of the throw, so the shot rests in it when the arm is drawn back
+  const nx = Math.sin(a), ny = -Math.cos(a), open = a - Math.PI / 2;
+  const cx = tx + nx * 0.34, cy = ty + ny * 0.34;
+  const bowl = () => { ctx.beginPath(); ctx.arc(cx, cy, 0.56, open + Math.PI * 0.5, open + Math.PI * 1.5); ctx.closePath(); };
+  ctx.strokeStyle = '#241409'; ctx.lineWidth = 0.1;
+  ctx.fillStyle = '#3d2712'; bowl(); ctx.fill(); ctx.stroke();
   if (ammo && swing <= 0) {
-    ctx.save(); ctx.translate(tx - Math.sin(a) * 0.3, ty + Math.cos(a) * 0.3); ctx.scale(dir, -1);
+    ctx.save(); ctx.translate(cx + nx * 0.1, cy + ny * 0.1); ctx.scale(dir, -1);
     drawShot(ctx, ammo, 0.48, now);
     ctx.restore();
   }
+  // front lip, drawn over the shot so it sits inside rather than beside
+  ctx.strokeStyle = '#241409'; ctx.lineWidth = 0.1; ctx.fillStyle = '#7a4f26';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 0.58, open + Math.PI * 0.55, open + Math.PI * 1.45);
+  ctx.quadraticCurveTo(cx - nx * 0.02, cy - ny * 0.02, cx + Math.cos(open + Math.PI * 0.55) * 0.58, cy + Math.sin(open + Math.PI * 0.55) * 0.58);
+  ctx.fill(); ctx.stroke();
   // frame and wheels
   beam(-1.7, 0.62, 1.8, 0.62, 0.34);
   beam(-1.5, 0.62, -1.5, 1.05, 0.2);
@@ -276,11 +285,11 @@ export function drawCatapult(ctx, side, x, y, { pull, swing, wobble, ammo, now, 
     for (let i = 0; i < 6; i++) { const sa = (i / 6) * TAU + pull; ctx.beginPath(); ctx.moveTo(wx, 0.55); ctx.lineTo(wx + Math.cos(sa) * 0.5, 0.55 + Math.sin(sa) * 0.5); ctx.stroke(); }
     ctx.fillStyle = '#3b3038'; ctx.beginPath(); ctx.arc(wx, 0.55, 0.14, 0, TAU); ctx.fill();
   }
-  // banner
-  beam(-1.7, 0.6, -1.7, 3.6, 0.09, '#5b4634');
-  const fl = Math.sin(now * 4 + side) * 0.16;
+  // banner, ahead of the machine so it never covers the spoon
+  beam(2.45, 0.1, 2.45, 3.3, 0.09, '#5b4634');
+  const fl = Math.sin(now * 4 + side) * 0.14;
   ctx.fillStyle = t.main; ctx.strokeStyle = t.dark; ctx.lineWidth = 0.06;
-  ctx.beginPath(); ctx.moveTo(-1.7, 3.6); ctx.quadraticCurveTo(-2.4, 3.75 + fl, -3.1, 3.4 + fl); ctx.lineTo(-2.75, 3.15 + fl * 0.6); ctx.lineTo(-3.05, 2.8 + fl); ctx.quadraticCurveTo(-2.3, 3.0 - fl, -1.7, 2.8); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(2.45, 3.3); ctx.quadraticCurveTo(3.0, 3.45 + fl, 3.6, 3.1 + fl); ctx.lineTo(3.3, 2.9 + fl * 0.6); ctx.lineTo(3.55, 2.6 + fl); ctx.quadraticCurveTo(3.0, 2.8 - fl, 2.45, 2.6); ctx.fill(); ctx.stroke();
   ctx.restore();
 }
 

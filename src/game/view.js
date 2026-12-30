@@ -45,6 +45,7 @@ export class View {
     this.hold = null;
     this.manual = 0;
     this.swing = { '-1': 0, 1: 0 };
+    this.armed = { '-1': 1, 1: 1 };
     this.wobble = { '-1': 0, 1: 0 };
     this.paths = { '-1': [], 1: [] };
     this.combo = 0;
@@ -204,6 +205,7 @@ export class View {
       }
     }
     for (const s of [-1, 1]) {
+      if (this.swing[s] > 0.45) this.armed[s] = 0;
       this.swing[s] = Math.max(0, this.swing[s] - dt * (this.swing[s] > 0.45 ? 5 : 0.9));
       this.wobble[s] = Math.max(0, this.wobble[s] - dt * 1.7);
     }
@@ -248,8 +250,10 @@ export class View {
         loaded = loaded && mine;
         pull = this.aim?.side === s ? this.aim.power : side.windup ? clamp((1.3 - side.windup) / 1.1, 0, 1) * clamp(side.plan.speed / 40, 0.3, 1) : 0;
       }
+      // winch the empty arm down smoothly before the next stone appears in it
+      this.armed[s] = loaded ? Math.min(1, this.armed[s] + dt * 2.2) : 0;
       drawCatapult(ctx, s, p.x, w.ground(s), {
-        pull, swing: this.swing[s], wobble: this.wobble[s], ammo: loaded ? side.selected : null, now, active: mine && !this.quiet,
+        pull, swing: this.swing[s], wobble: this.wobble[s], ammo: loaded && this.armed[s] > 0.85 ? side.selected : null, ready: this.armed[s], now, active: mine && !this.quiet,
       });
       if (m.realtime && side.reload > 0) this.reloadRing(ctx, p.x, w.ground(s) + 5.2, 1 - side.reload / (side.gunner ? 8.5 - side.skill * 3.5 : RELOAD));
     }
