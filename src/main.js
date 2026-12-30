@@ -504,6 +504,7 @@ function handleEvents() {
     else if (ev.type === 'launch') {
       if (!AMMO.includes(ev.obj.kind) || Math.abs(ev.obj.vx) < 5) continue;
       sfx('whoosh', { ...p, power: 0.7 }); sfx('creak', { ...p, power: 0.4 });
+      { const L = sim.lever[ev.side]; if (L) { fx('dust', L.px, 0.2, 6); shake = Math.max(shake, 0.18); for (let i = 0; i < 5; i++) part('wood', L.px, L.py, rnd(3, -3), rnd(5, 2), { decay: 1.6, size: 0.05 }); } }
       if (G.mode === 'attract' || ev.side === ME || !hold()) { shot = ev.obj; shotT = now; }
       if (ev.side === ME && phase === 'play' && now - (stats.lastShot || -9) > 1) { stats.shots++; stats.lastShot = now; }
     } else if (ev.type === 'hurt') {
