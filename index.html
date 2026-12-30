@@ -2,65 +2,122 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Catapult physics spike</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gorge Kings</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1512; font-family: Georgia, 'Times New Roman', serif; color: #f4e7c8; }
-  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; }
-  .panel { position: fixed; background: rgba(38, 27, 18, .82); border: 2px solid #8a6a3a; border-radius: 8px; padding: 8px 12px; box-shadow: 0 3px 12px rgba(0,0,0,.4); }
-  #top { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; white-space: nowrap; font-size: 14px; }
-  #top b { font-size: 16px; color: #f2c230; }
-  #spawn { top: 64px; left: 10px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
-  #machines { top: 64px; right: 10px; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
-  small { opacity: .75; }
-  #help { bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 13px; text-align: center; white-space: nowrap; }
-  button { font: inherit; color: #2a1c0e; background: linear-gradient(#e9c98a, #c79a55); border: 1px solid #5e3d1c; border-radius: 5px; padding: 4px 10px; cursor: pointer; }
-  button:hover { filter: brightness(1.1); }
-  button.on { background: linear-gradient(#f2c230, #d99a1c); }
-  input[type=range] { width: 120px; accent-color: #f2c230; vertical-align: middle; }
-  #banner { top: 38%; left: 50%; transform: translate(-50%, -50%); font-size: 34px; padding: 18px 34px; display: none; text-align: center; }
-  kbd { background: #5e3d1c; border-radius: 3px; padding: 0 5px; font-family: inherit; }
+  :root { --gold: #f2c230; --ink: #2a1c0e; --parch: #f4e7c8; --wood: rgba(38, 27, 18, .88); --edge: #8a6a3a; --title: 'Luminari', 'Cinzel', 'Trajan Pro', Georgia, serif; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1512; font-family: Georgia, 'Times New Roman', serif; color: var(--parch); user-select: none; -webkit-user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: grab; touch-action: none; }
+  .hide { display: none !important; }
+  button { font: inherit; color: var(--ink); background: linear-gradient(#f0d49a, #c79a55); border: 1px solid #5e3d1c; border-radius: 7px; padding: 7px 16px; cursor: pointer; box-shadow: 0 2px 0 #5e3d1c, 0 4px 10px rgba(0,0,0,.35); transition: transform .08s, filter .15s; }
+  button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+  button:active { transform: translateY(2px); box-shadow: 0 0 0 #5e3d1c; }
+  button.big { font-size: 20px; padding: 11px 30px; background: linear-gradient(#ffdc6b, #e0a11e); font-family: var(--title); letter-spacing: .04em; }
+  kbd { background: #5e3d1c; border-radius: 4px; padding: 0 6px; font-family: inherit; color: var(--parch); }
+
+  #hud { position: fixed; top: 12px; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 0 16px; pointer-events: none; }
+  .card { display: flex; align-items: center; gap: 10px; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 8px 14px; min-width: 250px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  .card.red { flex-direction: row-reverse; text-align: right; }
+  .crest { font-size: 34px; line-height: 1; text-shadow: 0 2px 3px rgba(0,0,0,.5); }
+  .blue .crest { color: #6f9bea; } .red .crest { color: #e8635a; }
+  .card > div:last-child { flex: 1; }
+  .nm { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; opacity: .9; display: flex; justify-content: space-between; gap: 10px; }
+  .red .nm { flex-direction: row-reverse; }
+  .bar { height: 13px; margin-top: 5px; background: #1c130b; border-radius: 7px; overflow: hidden; border: 1px solid #000; }
+  .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(#8be36b, #3f9c36); transition: width .35s cubic-bezier(.2, .9, .3, 1.2); }
+  .red .bar i { margin-left: auto; }
+  .bar i.mid { background: linear-gradient(#ffd166, #d98f1c); } .bar i.low { background: linear-gradient(#ff7a66, #b9281c); animation: pulse .6s infinite alternate; }
+  @keyframes pulse { to { filter: brightness(1.5); } }
+  #mid { text-align: center; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 5px 20px; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  #lvl { font-family: var(--title); font-size: 15px; color: var(--gold); } #clock { font-size: 20px; font-variant-numeric: tabular-nums; }
+  #tools { position: fixed; left: 14px; bottom: 14px; display: flex; gap: 8px; }
+  #tools button { font-size: 13px; padding: 5px 11px; opacity: .9; }
+  #sandbox { position: fixed; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 5px; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px; font-size: 13px; }
+  #sandbox button { padding: 4px 10px; }
+  #hint { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 30px); max-width: min(720px, 70vw); text-align: center; font-size: 16px; line-height: 1.4; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px 20px; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
+  #hint.on { opacity: 1; transform: translate(-50%, 0); }
+  #hint b { color: var(--gold); }
+  #banner { position: fixed; top: 27%; left: 50%; transform: translate(-50%, -50%) scale(.6); font-family: var(--title); font-size: clamp(34px, 6vw, 76px); color: #fff3cf; text-align: center; text-shadow: 0 3px 0 #5e3d1c, 0 0 28px rgba(255, 190, 70, .65), 0 8px 24px rgba(0,0,0,.7); opacity: 0; pointer-events: none; white-space: nowrap; transition: opacity .5s, transform .5s cubic-bezier(.2, 1.6, .4, 1); }
+  #banner.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  #banner small { display: block; font-size: .32em; letter-spacing: .3em; text-transform: uppercase; color: var(--gold); }
+  #banner em { display: block; font-family: Georgia, serif; font-size: .26em; font-style: italic; margin-top: .5em; text-shadow: 0 2px 6px #000; }
+
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: radial-gradient(ellipse at center, rgba(20,12,6,.35), rgba(12,7,3,.78)); animation: fade .35s; }
+  @keyframes fade { from { opacity: 0; } }
+  h1.logo { font-family: var(--title); font-size: clamp(56px, 10vw, 128px); margin: 0; line-height: .95; color: #ffe9a8; letter-spacing: .02em; text-shadow: 0 4px 0 #7a4a12, 0 7px 0 #4a2a08, 0 0 50px rgba(255, 180, 60, .55), 0 14px 30px rgba(0,0,0,.8); animation: bob 4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-7px); } }
+  .tag { font-style: italic; font-size: 19px; margin: -4px 0 12px; text-shadow: 0 2px 6px #000; }
+  .col { display: flex; flex-direction: column; gap: 11px; min-width: 260px; }
+  .col button { font-size: 18px; padding: 10px 20px; }
+  .foot { position: absolute; bottom: 14px; font-size: 12px; opacity: .65; }
+  .sheet { background: linear-gradient(#f6ebcf, #e2cf9f); color: var(--ink); border: 3px solid #6b4a22; border-radius: 14px; padding: 22px 34px; box-shadow: 0 0 0 5px rgba(0,0,0,.25), 0 20px 60px rgba(0,0,0,.7); max-width: min(880px, 92vw); text-align: center; animation: drop .5s cubic-bezier(.2, 1.4, .4, 1); }
+  @keyframes drop { from { transform: translateY(-40px) scale(.9); opacity: 0; } }
+  .sheet h1, .sheet h2 { font-family: var(--title); margin: 0 0 8px; color: #5a2f0c; } .sheet h1 { font-size: 46px; }
+  .sheet.lost h1 { color: #7c1d16; }
+  .sheet table { margin: 10px auto 18px; border-collapse: collapse; font-size: 17px; } .sheet td { padding: 3px 14px; text-align: left; } .sheet td:last-child { text-align: right; font-weight: bold; }
+  .sheet small { font-weight: normal; opacity: .7; }
+  .row { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .stars { font-size: 64px; line-height: 1; letter-spacing: 8px; }
+  .stars span { color: #bfae84; display: inline-block; } .stars .on { color: #f0a80c; text-shadow: 0 3px 0 #8a5a06, 0 0 22px rgba(255, 190, 40, .9); animation: pop .5s both cubic-bezier(.2, 2, .4, 1); }
+  .stars .skull { color: #7c1d16; transform: rotate(90deg); }
+  @keyframes pop { from { transform: scale(0) rotate(-140deg); } }
+  #levelgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+  .lv { position: relative; text-align: left; padding: 12px 14px 30px 54px; min-height: 92px; color: #fff; border: 2px solid #4a3216; text-shadow: 0 1px 3px rgba(0,0,0,.8); overflow: hidden; }
+  .lv b { position: absolute; left: 12px; top: 8px; font-family: var(--title); font-size: 36px; color: #ffe08a; }
+  .lv span { display: block; font-family: var(--title); font-size: 18px; } .lv i { display: block; font-size: 12.5px; opacity: .92; margin-top: 3px; }
+  .lv u { position: absolute; left: 54px; bottom: 6px; text-decoration: none; color: #ffcf3f; font-size: 18px; letter-spacing: 3px; } .lv s { text-decoration: none; color: rgba(255,255,255,.3); }
+  .lv.locked { filter: grayscale(.9) brightness(.6); cursor: not-allowed; }
+  .sky-day { background: linear-gradient(#4d8fcf, #a9cfe3 70%, #6f9c50 70%); } .sky-dawn { background: linear-gradient(#5b79b8, #f0b79c 70%, #6f8a55 70%); }
+  .sky-sunset { background: linear-gradient(#3b3f78, #e8774f 70%, #5f6a45 70%); } .sky-dusk { background: linear-gradient(#1d2452, #a45f86 70%, #474f47 70%); }
+  .sky-night { background: linear-gradient(#050a1e, #223a6e 70%, #24372f 70%); } .sky-storm { background: linear-gradient(#1a1f29, #5b6672 70%, #39453c 70%); }
+  .how { text-align: left; font-size: 16px; line-height: 1.55; max-width: 620px; } .how li { margin-bottom: 5px; } .how b { color: #7a3a08; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="top" class="panel">
-  <b>Physics spike</b>
-  <label>Gorge width <input id="gap" type="range" min="12" max="140" value="16"> <span id="gapv">16</span> m</label>
-  <label>Gravity <input id="grav" type="range" min="6" max="25" value="15"> <span id="gravv">15</span></label>
-  <button id="slow">Slow motion</button>
-  <button id="follow" class="on">Follow shots</button>
-  <button id="fit">Fit view</button>
-  <button id="reset">Reset</button>
+
+<div id="hud" class="hide">
+  <div class="card blue"><div class="crest">♚</div><div><div class="nm"><span>Your King</span><span id="hpLn">100</span></div><div class="bar"><i id="hpL"></i></div></div></div>
+  <div id="mid"><div id="lvl"></div><div id="clock">0:00</div></div>
+  <div class="card red"><div class="crest">♚</div><div><div class="nm"><span id="foe">Red King</span><span id="hpRn">100</span></div><div class="bar"><i id="hpR"></i></div></div></div>
 </div>
-<div id="spawn" class="panel">
+<div id="tools" class="hide">
+  <button data-a="pause">Pause <kbd>P</kbd></button><button data-a="fit">Fit view <kbd>F</kbd></button><button data-a="mute" id="mute">Sound on</button><button data-a="menu">Quit</button>
+</div>
+<div id="sandbox" class="hide">
   <span>Add to the town in view:</span>
-  <button data-k="longplank">Throwing arm</button>
-  <button data-k="plank">Plank</button>
-  <button data-k="block">Stone block</button>
-  <button data-k="boulder">Boulder</button>
-  <button data-k="rock">Rock</button>
-  <button data-k="barrel">Barrel</button>
-  <button data-k="wedge">Wedge</button>
+  <button data-k="boulder">Boulder</button><button data-k="rock">Rock</button><button data-k="keg">Powder keg</button><button data-k="block">Stone block</button>
+  <button data-k="plank">Plank</button><button data-k="longplank">Long plank</button><button data-k="barrel">Barrel</button><button data-k="wedge">Wedge</button>
 </div>
-<div id="machines" class="panel">
-  <span>Ready-made machines<br><small>(replaces the town in view, king stays)</small></span>
-  <button data-m="classic">Classic lever</button>
-  <button data-m="longarm">Long-arm lever</button>
-  <button data-m="highpivot">High pivot</button>
-  <button data-m="barrel">Barrel pivot</button>
-  <button data-m="scatter">Scatter shot (3 rocks)</button>
-  <button data-m="heavy">Heavy shot (stone)</button>
-  <button data-m="tower">Drop tower (nudge the boulder)</button>
-  <span style="margin-top:6px">Fire the last machine:</span>
-  <label>from <input id="droph" type="range" min="3" max="16" value="12" style="width:80px"> <span id="drophv">12</span> m</label>
-  <button id="drop">Drop a boulder on it</button>
-  <button id="clear">Clear town in view</button>
+<div id="hint"></div>
+<div id="banner"></div>
+
+<div id="menu" class="screen">
+  <h1 class="logo">Gorge Kings</h1>
+  <div class="tag">Two kings. One gorge. A great many rocks.</div>
+  <div class="col">
+    <button class="big" data-a="campaign">Campaign</button>
+    <button data-a="skirmish">Skirmish</button>
+    <button data-a="sandbox">Sandbox</button>
+    <button data-a="howto">How to play</button>
+  </div>
+  <div class="foot">Drag with the mouse · scroll to zoom · <kbd>M</kbd> mutes</div>
 </div>
-<div id="help" class="panel">
-  Drag objects to build. Hold and press <kbd>Q</kbd>/<kbd>E</kbd> to rotate. Scroll to zoom, drag the sky to pan, <kbd>1</kbd>/<kbd>2</kbd> jump to a town, <kbd>F</kbd> fits everything.<br>
-  To fire: lift a boulder high above the short end of the lever and let go. Higher drop, longer throw. The white dots show your last shot.
-</div>
-<div id="banner" class="panel"></div>
+<div id="levels" class="screen hide"><div class="sheet"><h2>Campaign <small id="total"></small></h2><div id="levelgrid"></div><div class="row"><button data-a="back">Back</button></div></div></div>
+<div id="skirmish" class="screen hide"><div class="sheet"><h2>Skirmish</h2><p>A random gorge at a random hour. Choose your rival.</p>
+  <div class="row"><button class="big" data-skill="easy">Squire</button><button class="big" data-skill="medium">Knight</button><button class="big" data-skill="hard">Warlord</button></div><p></p><div class="row"><button data-a="back">Back</button></div></div></div>
+<div id="howto" class="screen hide"><div class="sheet"><h2>How to play</h2><ul class="how">
+  <li>Your town is on the <b>left</b>. Everything loose in it can be dragged with the mouse.</li>
+  <li><b>Load:</b> drag a rock (or a powder keg) onto the long, low end of the catapult arm.</li>
+  <li><b>Fire:</b> lift a boulder above the short end and let go. The <b>dotted arc</b> shows where the shot will land before you drop.</li>
+  <li><b>Aim:</b> a higher drop throws further. So does dropping the boulder a little closer to the pivot.</li>
+  <li><b>Reload:</b> lift the boulder off again and the arm swings back.</li>
+  <li>Powder kegs explode on a hard knock, wherever that happens. Fresh rocks arrive every few seconds.</li>
+  <li>Rebuild your hut with spare blocks and planks while the enemy reloads. <kbd>Q</kbd>/<kbd>E</kbd> rotate what you hold.</li>
+  <li>The first king to fall loses. Three stars for a quick win with a healthy king.</li></ul>
+  <div class="row"><button data-a="back">Back</button></div></div></div>
+<div id="pause" class="screen hide"><div class="sheet"><h1>Paused</h1><div class="row"><button class="big" data-a="resume">Resume</button><button data-a="retry">Restart</button><button data-a="menu">Menu</button></div></div></div>
+<div id="result" class="screen hide"></div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>

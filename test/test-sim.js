@@ -138,6 +138,4 @@ for (const fort of ['hut', 'keep', 'tower', 'bunker']) {
   const sim = new Sim({ gap: 16 }); settle(sim, 2);
   const keg = sim.spawn('keg', 29, 6); keg.body.setLinvel({ x: 6, y: -14 }, true); settle(sim, 3);
   console.log(`keg on the hut roof: king hp ${sim.kings[1].hp.toFixed(0)}, booms ${sim.events.filter((e) => e.type === 'boom').length}, blocks left ${sim.objects.filter((o) => o.kind === 'block' && o.x > 0).length}/9`);
-  sim.rebuildLever(-1); settle(sim, 3);
-  const sp = sim.leverSpots(-1); console.log(`rebuilt lever: arm at ${sp.arm.x.toFixed(1)},${sp.arm.y.toFixed(2)} angle ${(sp.arm.angle * 57.3).toFixed(0)}deg, king hp ${sim.kings[-1].hp}`);
 }

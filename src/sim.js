@@ -22,7 +22,7 @@ export const KINDS = {
   stave:     { shape: 'box', hx: 0.4, hy: 0.06, density: 40, friction: 0.75, rest: 0.08, tough: 0.8, crumble: 4, into: [], accel: 220, vmax: 18 },
   block:     { shape: 'box', hx: 0.5, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, into: ['halfblock', 'halfblock'], tough: 7, accel: 140, vmax: 14 },
   halfblock: { shape: 'box', hx: 0.24, hy: 0.35, density: 150, friction: 0.85, rest: 0.03, tough: 8, into: ['pebble', 'pebble'], accel: 180, vmax: 16 },
-  boulder:   { shape: 'ball', r: 0.55, density: 520, friction: 0.8, rest: 0.03, into: ['rock', 'rock', 'rock'], tough: 1600, accel: 100, vmax: 11 },
+  boulder:   { shape: 'ball', r: 0.55, density: 190, friction: 0.8, rest: 0.03, into: ['rock', 'rock', 'rock'], tough: 1600, accel: 100, vmax: 11 },
   rock:      { shape: 'poly', r: 0.26, pts: [0.26,0.02, 0.15,0.2, -0.08,0.24, -0.25,0.08, -0.22,-0.14, -0.02,-0.23, 0.2,-0.16], density: 80, friction: 0.8, rest: 0.05, tough: 2.5, into: ['pebble', 'pebble'], accel: 220, vmax: 18 },
   pebble:    { shape: 'poly', r: 0.14, pts: [0.13,0.01, 0.07,0.1, -0.04,0.12, -0.12,0.04, -0.11,-0.07, -0.01,-0.11, 0.1,-0.08], density: 80, friction: 0.8, rest: 0.05, tough: 0.6, crumble: 4, into: [], accel: 220, vmax: 18 },
   barrel:    { shape: 'ball', r: 0.45, density: 60, friction: 0.8, rest: 0.1, into: ['stave', 'stave', 'stave'], tough: 1.5, accel: 200, vmax: 16 },
@@ -33,6 +33,7 @@ export const KINDS = {
 
 export const AMMO = ['rock', 'halfblock', 'keg', 'barrel', 'block', 'pebble', 'stub', 'plank', 'stave'];
 export const BLAST_R = 4.6;
+export const PIVOT_D = 5, PIVOT_H = 1.1, ARM_OFF = 0.5, CUP_W = 1.15; // trestle: distance from the gorge, hinge height, hinge offset from the arm's centre
 
 export async function initPhysics() { await RAPIER.init(); }
 
@@ -68,6 +69,7 @@ export class Sim {
     for (const s of [-1, 1]) {
       this._static(s * (g + TOWN_W / 2), -GORGE_DEPTH / 2 - 5, TOWN_W / 2, GORGE_DEPTH / 2 + 5); // plateau
       this._static(s * (g + TOWN_W + 5), WALL_H / 2 - 10, 5, WALL_H / 2 + 10); // mountain wall behind town
+      this._static(s * (g + 0.3), 0.35, 0.3, 0.35); // parapet: keeps rolling boulders out of the gorge
     }
   }
 
@@ -100,8 +102,8 @@ export class Sim {
     const at = (d) => s * (this.gap / 2 + d);
     const col = (d, n, y0 = 0) => { for (let i = 0; i < n; i++) this.spawn('block', at(d), y0 + 0.35 + i * 0.7); };
     // A ready-made lever near the gorge: drop something heavy on the end nearest the gorge.
-    this.lever[s] = { wedge: this.spawn('wedge', at(5), 0.4), arm: this.spawn('longplank', at(6), 0.67, -s * 0.253) }; // off-centre: short arm takes the weight, long arm throws
-    this.spawn('rock', at(7.7), 0.6);
+    this._lever(s);
+    { const sp = this.leverSpots(s); this.spawn('rock', sp.seat.x, sp.seat.y + 0.02); }
     for (const d of [8.6, 9.2, 9.8, 9.5]) this.spawn('rock', at(d), d === 9.5 ? 0.75 : 0.24);
     this.spawn('boulder', at(11.2), 0.55);
     this.spawn('boulder', at(12.4), 0.55);
@@ -132,20 +134,17 @@ export class Sim {
     }
   }
 
-  // Put a fresh lever at the town's firing spot; anything lying in the way is shoved back to the depot.
-  rebuildLever(s) {
-    const at = (d) => s * (this.gap / 2 + d), L = this.lever[s] || {};
-    for (const o of [L.wedge, L.arm]) if (o && !o.gone) { o.gone = true; this._drop(o); }
-    this.objects = this.objects.filter((o) => !o.gone);
-    let n = 0;
-    for (const o of this.objects) {
-      const d = Math.abs(o.x) - this.gap / 2;
-      if (Math.sign(o.x) !== s || d > 8.6 || o.y > 4 || o.kind === 'king' || this.held(o)) continue;
-      o.body.setTranslation({ x: at(9.6 + (n % 4) * 1.3), y: 1 + Math.floor(n / 4) * 1.3 + (o.k.r || o.k.hx) }, true);
-      o.body.setLinvel({ x: 0, y: 0 }, true); o.body.setAngvel(0, true); o.born = this.time; n++;
-    }
-    this.lever[s] = { wedge: this.spawn('wedge', at(5), 0.4), arm: this.spawn('longplank', at(6), 0.67, -s * 0.253) };
-    this.events.push({ type: 'poof', x: at(5.5), y: 0.8 });
+  // The town's catapult: a throwing arm hinged off-centre on a fixed trestle. Drop a weight on the short end.
+  _lever(s) {
+    const px = s * (this.gap / 2 + PIVOT_D), th = Math.asin((PIVOT_H - 0.11) / (2.2 + ARM_OFF));
+    const post = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(px, PIVOT_H));
+    const arm = this.spawn('longplank', px + s * ARM_OFF * Math.cos(th), PIVOT_H - ARM_OFF * Math.sin(th), -s * th);
+    arm.pinned = true;
+    // a cradle on the throwing end so the shot does not roll about during the swing
+    const cup = this.world.createCollider(RAPIER.ColliderDesc.cuboid(0.06, 0.13).setTranslation(s * (2.2 - CUP_W), 0.11 + 0.13).setDensity(22).setFriction(0.75).setRestitution(0.08), arm.body);
+    arm.cols.push(cup.handle); this.byCollider.set(cup.handle, arm); arm.cup = s;
+    this.world.createImpulseJoint(RAPIER.JointData.revolute({ x: 0, y: 0 }, { x: -s * ARM_OFF, y: 0 }), post, arm.body, true);
+    this.lever[s] = { arm, px, py: PIVOT_H };
   }
 
   // Where ammunition sits on the arm, and where the weight should land.
@@ -154,7 +153,7 @@ export class Sim {
     if (!L || !L.arm || L.arm.gone) return null;
     const a = L.arm, c = Math.cos(a.angle), sn = Math.sin(a.angle), k = a.k;
     const pt = (lx, ly) => ({ x: a.x + lx * c - ly * sn, y: a.y + lx * sn + ly * c });
-    return { seat: pt(s * (k.hx - 0.5), k.hy + 0.3), strike: pt(-s * (k.hx - 0.45), k.hy), arm: a, wedge: L.wedge };
+    return { seat: pt(s * (k.hx - 0.12 - (CUP_W - 0.18) / 2), k.hy + 0.3), strike: pt(-s * (k.hx - 0.45), k.hy), arm: a };
   }
   // Ammunition currently resting on the town's arm.
   loaded(s) {
@@ -171,7 +170,7 @@ export class Sim {
 
   // Remove every loose object in one town except its king.
   clearTown(s) {
-    for (const o of this.objects) if (Math.sign(o.x) === s && o.kind !== 'king') { o.gone = true; this._drop(o); }
+    for (const o of this.objects) if (Math.sign(o.x) === s && o.kind !== 'king' && !o.pinned) { o.gone = true; this._drop(o); }
     this.objects = this.objects.filter((o) => !o.gone);
   }
 
@@ -210,7 +209,7 @@ export class Sim {
   }
 
   townRange(s) {
-    const a = this.gap / 2 + 0.4, b = this.gap / 2 + TOWN_W - 0.6;
+    const a = this.gap / 2 + 1.0, b = this.gap / 2 + TOWN_W - 0.6;
     return s < 0 ? [-b, -a] : [a, b];
   }
 
@@ -231,7 +230,7 @@ export class Sim {
   // side: which town's hand grabs. Leave it out to grab with the hand of whichever town the object is in.
   grab(wx, wy, side = 0, allowKing = false) {
     const p = this.pick(wx, wy);
-    if (!p || Math.abs(p.obj.x) < this.gap / 2 || this.held(p.obj)) return null;
+    if (!p || p.obj.pinned || Math.abs(p.obj.x) < this.gap / 2 || this.held(p.obj)) return null;
     const s = Math.sign(p.obj.x);
     if ((side && s !== side) || (p.obj.kind === 'king' && !allowKing)) return null;
     this.hands[s] = { obj: p.obj, lx: p.lx, ly: p.ly, tx: wx, ty: wy, spin: 0, side: s };
@@ -319,7 +318,7 @@ export class Sim {
             t.pv = { x: v.x, y: v.y }; t.path.push([p.x, p.y]);
             t.far = Math.max(t.far, (p.x - t.x0) * -side); live = true;
           }
-          if (n > 660 || !live || (n > 200 && !tracks.some((t) => t.fast))) finish();
+          if (n > 900 || !live || (n > 200 && !tracks.some((t) => t.fast))) finish();
         }
         return done;
       },
@@ -360,7 +359,7 @@ export class Sim {
       const b = o.body, p = b.translation(), v = b.linvel();
       o.x = p.x; o.y = p.y; o.angle = b.rotation(); o.vx = v.x; o.vy = v.y;
       const sp = Math.hypot(v.x, v.y);
-      if (!o.flying && sp > 9 && o.y > 1.8 && !this.held(o)) { o.flying = true; o.from = Math.sign(o.x); this.events.push({ type: 'launch', obj: o, side: o.from, x: o.x, y: o.y }); }
+      if (!o.flying && sp > 9 && o.y > 1.8 && (v.y > 2 || Math.abs(v.x) > 6) && !o.pinned && !this.held(o)) { o.flying = true; o.from = Math.sign(o.x); this.events.push({ type: 'launch', obj: o, side: o.from, x: o.x, y: o.y }); }
       else if (o.flying && sp < 3) o.flying = false;
       if (o.hurtT > 0) o.hurtT -= DT;
       const dv = Math.hypot(v.x - o.pvx, v.y - o.pvy);
@@ -375,7 +374,7 @@ export class Sim {
       if (dv > 3 && !o.onArm && (o.touchedPart || o.touchedGround)) E = Math.max(E, ((0.5 * o.mass * dv * dv) / 1000) * JOLT * (o.touchedPart ? 1 : GROUND_SOFT));
       o.hitE = 0; o.touchedPart = o.touchedGround = o.onArm = false;
       if (E >= 0.15 && !safe(o)) {
-        if (o.k.tough) o.dmg += E * IMPACT_SCALE;
+        if (o.k.tough && !o.pinned) o.dmg += E * IMPACT_SCALE; // the hinged catapult arm never wears out
         if (o.kind === 'king' && !o.dead) this._hurt(o, E * KING_DMG_PER_KJ);
       }
       if (o.k.crumble && this.time - o.born > o.k.crumble && !this.held(o)) o.dmg = o.k.tough; // small debris turns to dust so it can't pile up as a shield
@@ -406,7 +405,7 @@ export class Sim {
       const f = 1 - d / BLAST_R, dv = f * 15 * (40 / (40 + p.mass)) + f * 2;
       p.body.applyImpulse({ x: (dx / d) * dv * p.mass, y: (dy / d + 0.35) * dv * p.mass }, true);
       p.body.applyTorqueImpulse((Math.random() - 0.5) * p.mass * f * 0.6, true);
-      if (p.k.tough) p.dmg += f * f * 14;
+      if (p.k.tough && !p.pinned) p.dmg += f * f * 14;
       if (p.kind === 'king' && !p.dead) this._hurt(p, f * f * 75);
     }
   }
