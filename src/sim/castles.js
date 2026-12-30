@@ -1,13 +1,15 @@
 // Castle building kit. `d` is always metres back from the gorge edge, `y` metres above that side's ground,
 // so the same castle can be built on either side.
 
+const SHIFT = 3; // how much closer to the gorge the plans below are built
+
 export function builder(world, side) {
   const g = world.ground(side);
-  const put = (mat, d, y, w, h, angle = 0) => world.addPiece(mat, world.at(side, d), g + y + h / 2, w, h, angle);
+  const put = (mat, d, y, w, h, angle = 0) => world.addPiece(mat, world.at(side, d - SHIFT), g + y + h / 2, w, h, angle);
   const b = {
     side,
     put,
-    king: (d, y = 0) => world.addKing(side, world.at(side, d), g + y + 0.8),
+    king: (d, y = 0) => world.addKing(side, world.at(side, d - SHIFT), g + y + 0.8),
     keg: (d, y = 0) => put('powder', d, y, 0.8, 0.95),
     // solid stack of blocks; returns the height of the top
     stack(mat, d, y, n, w = 1, h = 0.7) {

@@ -1,13 +1,13 @@
 // The campaign. `ammo` is what you get; `par` is the most shots that still earns 3 and 2 stars.
 export const LEVELS = [
   {
-    id: 'first-light', name: 'First Light', theme: 'dawn', gap: 26, castle: 'shack', par: [1, 2],
-    ammo: { stone: 5 },
+    id: 'first-light', name: 'First Light', theme: 'dawn', gap: 26, castle: 'shack', par: [2, 4],
+    ammo: { stone: 8 },
     tip: 'Drag anywhere to draw the catapult back, then let go. Topple the red king.',
   },
   {
-    id: 'the-wall', name: 'Over the Wall', theme: 'noon', gap: 32, castle: 'outpost', par: [2, 3],
-    ammo: { stone: 6 },
+    id: 'the-wall', name: 'Over the Wall', theme: 'noon', gap: 32, castle: 'outpost', par: [2, 4],
+    ammo: { stone: 8 },
     tip: 'Click while the boulder flies to slam it straight down.',
   },
   {
@@ -40,7 +40,7 @@ export const LEVELS = [
   {
     id: 'crown', name: 'The Last Crown', theme: 'night', gap: 48, heights: [0, 3], wind: -1.6, castle: 'citadel', par: [4, 6],
     ammo: { stone: 8, cluster: 3, fire: 2, bomb: 2, iron: 2 },
-    enemy: { castle: 'bastion', skill: 0.5, ammo: { stone: 99, cluster: 2, bomb: 2 } },
+    enemy: { castle: 'bastion', skill: 0.38, ammo: { stone: 99, cluster: 2, bomb: 1 } },
     home: 'keep',
     tip: 'The usurper himself. Bring everything.',
   },

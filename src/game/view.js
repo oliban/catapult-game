@@ -59,10 +59,10 @@ export class View {
   // ---------- camera ----------
   bounds() {
     const w = this.match.world;
-    let x0 = w.launchPoint(PLAYER).x - 7, x1 = w.launchPoint(FOE).x + 7, top = 15;
+    let x0 = w.launchPoint(PLAYER).x - 5, x1 = w.launchPoint(FOE).x + 5, top = 13;
     for (const o of w.objects) {
       if (o.type === 'shot') continue;
-      x0 = Math.min(x0, o.x - 3); x1 = Math.max(x1, o.x + 3);
+      x0 = Math.min(x0, o.x - 2.5); x1 = Math.max(x1, o.x + 2.5);
       top = Math.max(top, o.y - w.ground(Math.sign(o.x) || 1) + 4);
     }
     return { x0, x1, top };

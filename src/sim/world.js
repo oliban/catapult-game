@@ -272,8 +272,13 @@ export class World {
         this._remove(o);
         continue;
       }
-      const E = o.hitE || 0;
+      let E = o.hitE || 0;
       o.hitE = 0;
+      // a blow passed on through a pile: judge it by how hard this thing was jolted
+      const v = b.linvel(), dv = Math.hypot(v.x - o.pvx, v.y - o.pvy);
+      if (dv > 3.5 && this.time - o.born > 0.2) E = Math.max(E, (0.5 * o.mass * dv * dv) / 1000);
+      // a king thrown off his feet takes it personally
+      if (o.type === 'king' && !o.floored && this.armed && Math.abs(o.angle) > 1.15) { o.floored = true; this._hurt(o, 25); }
       const held = this.drag?.obj === o;
       if (this.armed && !held && E >= 0.4) {
         if (o.type === 'piece') o.dmg += E;
@@ -301,7 +306,7 @@ export class World {
     for (const shot of this.objects) {
       if (shot.type !== 'shot' || shot.gone || shot.lastPiece !== o) continue;
       const sv = shot.body.linvel();
-      shot.body.setLinvel({ x: sv.x * 0.35 + shot.pvx * 0.65, y: sv.y * 0.35 + shot.pvy * 0.65 }, true);
+      shot.body.setLinvel({ x: sv.x * 0.15 + shot.pvx * 0.85, y: sv.y * 0.15 + shot.pvy * 0.85 }, true);
       shot.lastPiece = null;
     }
     const excess = o.dmg - o.tough, burning = o.burn > 0;

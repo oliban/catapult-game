@@ -2,7 +2,7 @@
 import { TOWN_W, GORGE_DEPTH } from '../sim/defs.js';
 import { clamp, hash, rnd, TAU, drawBlob } from './util.js';
 
-const ridge = (x) => 0.55 * (1 - Math.abs(Math.sin(x * 0.045 + 1.3))) + 0.3 * (1 - Math.abs(Math.sin(x * 0.11 + 4))) + 0.15 * Math.sin(x * 0.37);
+const ridge = (x) => 0.55 * (1 - Math.abs(Math.sin(x * 0.011 + 1.3))) + 0.3 * (1 - Math.abs(Math.sin(x * 0.027 + 4))) + 0.1 * Math.sin(x * 0.083) + 0.04 * Math.sin(x * 0.31);
 
 export class Scenery {
   constructor() {
@@ -82,7 +82,7 @@ export class Scenery {
 
     // mountains in three layers of parallax
     const zs = Math.pow(cam.z / 14, 0.35);
-    [[0.1, 250, 0, 0], [0.22, 170, 300, 1], [0.42, 100, 700, 2]].forEach(([f, amp, off, layer]) => {
+    [[0.1, 260, 0, 0], [0.22, 165, 300, 1], [0.42, 70, 700, 2]].forEach(([f, amp, off, layer]) => {
       const base = horizon + layer * 14 * zs;
       const yAt = (x) => base - (20 + ridge((x - W / 2) / (zs * 3) + cam.x * f * 3 + off) * amp) * zs;
       ctx.fillStyle = theme.mountains[layer];
