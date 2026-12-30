@@ -34,10 +34,10 @@ for (const DROP of [6, 9, 12, 15]) { // carry a boulder by hand the way the mous
   const g = 8, rock = sim.objects.filter((o) => o.kind === 'rock' && o.x < 0).sort((a, b) => Math.abs(a.x + g + 7.7) - Math.abs(b.x + g + 7.7))[0];
   const b = sim.grab(-g - 11.2, 0.55);
   let maxCarry = 0;
-  const go = (x, y, secs) => { for (let i = 0; i < secs * 120; i++) { sim.moveDrag(x, y); sim.step(); const v = b.body.linvel(); maxCarry = Math.max(maxCarry, Math.hypot(v.x, v.y)); } };
-  sim.release(); sim.grab(-g - 11.2, 0.55); go(-g - 11.2, DROP, 2); go(-g - 3.9, DROP, 2);
+  const go = (x, y, secs) => { for (let i = 0; i < secs * 120; i++) { sim.moveDrag(-1, x, y); sim.step(); const v = b.body.linvel(); maxCarry = Math.max(maxCarry, Math.hypot(v.x, v.y)); } };
+  sim.release(-1); sim.grab(-g - 11.2, 0.55); go(-g - 11.2, DROP, 2); go(-g - 3.9, DROP, 2);
   console.log(`carried ${b.kind} to x=${b.x.toFixed(2)} y=${b.y.toFixed(2)} (wanted ${-g - 3.9}, ${DROP}), top carry speed ${maxCarry.toFixed(1)} m/s`);
-  sim.release();
+  sim.release(-1);
   let peak = 0;
   for (let i = 0; i < 120 * 10 && !rock.gone; i++) { sim.step(); peak = Math.max(peak, rock.y); }
   console.log(`hand-dropped shot: peak ${peak.toFixed(1)}m, rock ${rock.gone ? 'fell in gorge at x=' + rock.x.toFixed(1) : 'came to rest at x=' + rock.x.toFixed(1)} (enemy town x 8..34, king at 30.3), red king hp ${sim.kings[1].hp.toFixed(0)}`);
@@ -111,4 +111,33 @@ console.log('--- 4 heavy shots (half stone blocks, 22 m/s) at a walled, roofed k
     const c = (k) => sim.objects.filter((o) => o.kind === k && o.x < -15 && o.x > -25).length;
     console.log(`after shot ${n}: king hp ${king.hp.toFixed(0)}, near him: ${c('block')} blocks, ${c('halfblock')} half blocks, ${c('rock')} rocks, ${c('pebble')} pebbles, ${c('plank') + c('stub')} wood`);
   }
+}
+
+console.log('--- look-ahead matches the real shot; forts stand; kegs explode ---');
+{
+  const sim = new Sim({ gap: 16 });
+  settle(sim, 3);
+  const b = sim.objects.find((o) => o.kind === 'boulder' && o.x < 0), spots = sim.leverSpots(-1);
+  console.log(`loaded on arm: ${sim.loaded(-1).map((o) => o.kind).join(',')}`);
+  const gh = sim.ghost(-1, { x: spots.strike.x, y: 10 }, b);
+  const t0 = performance.now(); gh.step(9999);
+  const r = gh.result, rock = r && r.obj;
+  console.log(`ghost: ${(performance.now() - t0).toFixed(0)} ms, predicts ${r ? r.obj.kind + ' lands at x=' + r.x.toFixed(1) + ' y=' + r.y.toFixed(1) + ' after ' + r.path.length + ' samples' : 'nothing'}`);
+  b.body.setTranslation({ x: spots.strike.x, y: 10 }, true); b.body.setLinvel({ x: 0, y: 0 }, true);
+  let px = 0; for (let i = 0; i < 660 && rock && !rock.gone; i++) { sim.step(); if (rock.flying) px = rock.x; }
+  console.log(`real: flew to x=${px.toFixed(1)}`);
+}
+for (const fort of ['hut', 'keep', 'tower', 'bunker']) {
+  const sim = new Sim({ gap: 20, forts: { 1: fort, '-1': fort }, kegs: 2 });
+  const start = sim.objects.map((o) => [o.x, o.y]);
+  settle(sim, 5);
+  let worst = 0; sim.objects.forEach((o, i) => { worst = Math.max(worst, Math.hypot(o.x - start[i][0], o.y - start[i][1])); });
+  console.log(`${fort}: ${sim.objects.length} objects, worst drift ${worst.toFixed(2)} m, kings ${sim.kings[-1].hp}/${sim.kings[1].hp}, events ${sim.events.filter((e) => e.type !== 'impact').map((e) => e.type).join(',') || 'none'}`);
+}
+{
+  const sim = new Sim({ gap: 16 }); settle(sim, 2);
+  const keg = sim.spawn('keg', 29, 6); keg.body.setLinvel({ x: 6, y: -14 }, true); settle(sim, 3);
+  console.log(`keg on the hut roof: king hp ${sim.kings[1].hp.toFixed(0)}, booms ${sim.events.filter((e) => e.type === 'boom').length}, blocks left ${sim.objects.filter((o) => o.kind === 'block' && o.x > 0).length}/9`);
+  sim.rebuildLever(-1); settle(sim, 3);
+  const sp = sim.leverSpots(-1); console.log(`rebuilt lever: arm at ${sp.arm.x.toFixed(1)},${sp.arm.y.toFixed(2)} angle ${(sp.arm.angle * 57.3).toFixed(0)}deg, king hp ${sim.kings[-1].hp}`);
 }

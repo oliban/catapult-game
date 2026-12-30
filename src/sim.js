@@ -1,4 +1,4 @@
-// THROWAWAY SPIKE: physics world for the catapult game. No DOM in this file.
+// Physics world for the catapult game: towns, levers, damage, explosions, shot prediction. No DOM in this file.
 import RAPIER from '../node_modules/@dimforge/rapier2d-compat/dist/rapier.mjs';
 
 export const DT = 1 / 120;
@@ -26,15 +26,21 @@ export const KINDS = {
   rock:      { shape: 'poly', r: 0.26, pts: [0.26,0.02, 0.15,0.2, -0.08,0.24, -0.25,0.08, -0.22,-0.14, -0.02,-0.23, 0.2,-0.16], density: 80, friction: 0.8, rest: 0.05, tough: 2.5, into: ['pebble', 'pebble'], accel: 220, vmax: 18 },
   pebble:    { shape: 'poly', r: 0.14, pts: [0.13,0.01, 0.07,0.1, -0.04,0.12, -0.12,0.04, -0.11,-0.07, -0.01,-0.11, 0.1,-0.08], density: 80, friction: 0.8, rest: 0.05, tough: 0.6, crumble: 4, into: [], accel: 220, vmax: 18 },
   barrel:    { shape: 'ball', r: 0.45, density: 60, friction: 0.8, rest: 0.1, into: ['stave', 'stave', 'stave'], tough: 1.5, accel: 200, vmax: 16 },
+  keg:       { shape: 'ball', r: 0.42, density: 55, friction: 0.8, rest: 0.1, into: [], tough: 2, explode: true, accel: 200, vmax: 16 },
   wedge:     { shape: 'tri', hx: 0.7, hy: 0.4, density: 150, friction: 0.9, rest: 0.03, into: ['pebble', 'pebble', 'pebble'], tough: 20, accel: 140, vmax: 14 },
   king:      { shape: 'box', hx: 0.4, hy: 0.75, density: 50, friction: 0.8, rest: 0.02, accel: 80, vmax: 7 },
 };
 
+export const AMMO = ['rock', 'halfblock', 'keg', 'barrel', 'block', 'pebble', 'stub', 'plank', 'stave'];
+export const BLAST_R = 4.6;
+
 export async function initPhysics() { await RAPIER.init(); }
 
 export class Sim {
-  constructor({ gap = 30, gravity = 15, empty = false } = {}) {
-    this.gap = gap;
+  constructor({ gap = 30, gravity = 15, empty = false, forts = {}, kegs = 0, kingHp = {} } = {}) {
+    this.gap = gap; this.opts = { forts, kegs, kingHp };
+    this.hands = {}; // side -> {obj, lx, ly, tx, ty, spin, side}: one hand per town
+    this.lever = {}; // side -> {wedge, arm}: the town's main catapult
     this.world = new RAPIER.World({ x: 0, y: -gravity });
     this.world.timestep = DT;
     this.world.integrationParameters.numSolverIterations = 8;
@@ -45,7 +51,6 @@ export class Sim {
     this.events = []; // {type:'impact'|'break'|'splash'|'hurt', x, y, power, kind}
     this.nextId = 1;
     this.time = 0;
-    this.drag = null; // {obj, lx, ly, tx, ty, spin}
     this.kings = {};
     this._terrain();
     if (!empty) { this._town(-1); this._town(1); }
@@ -83,39 +88,91 @@ export class Sim {
         .setDensity(k.density).setFriction(k.friction).setRestitution(k.rest), body));
     const obj = {
       id: this.nextId++, kind, k, body, side, born: this.time, seed: Math.random() * 1000,
-      x, y, angle, pvx: 0, pvy: 0, pw: 0, dmg: 0, mass: body.mass(), cols: cols.map((c) => c.handle), hp: 100, hurtT: 0, dead: false, gone: false,
+      x, y, angle, pvx: 0, pvy: 0, pw: 0, vx: 0, vy: 0, dmg: 0, mass: body.mass(), cols: cols.map((c) => c.handle), hp: 100, maxHp: 100, hurtT: 0, dead: false, gone: false, flying: false, from: 0,
     };
     for (const h of obj.cols) this.byCollider.set(h, obj);
     this.objects.push(obj);
-    if (kind === 'king') this.kings[side] = obj;
+    if (kind === 'king') { this.kings[side] = obj; obj.hp = obj.maxHp = this.opts.kingHp[side] || 100; }
     return obj;
   }
 
   _town(s) {
     const at = (d) => s * (this.gap / 2 + d);
+    const col = (d, n, y0 = 0) => { for (let i = 0; i < n; i++) this.spawn('block', at(d), y0 + 0.35 + i * 0.7); };
     // A ready-made lever near the gorge: drop something heavy on the end nearest the gorge.
-    this.spawn('wedge', at(5), 0.4);
-    this.spawn('longplank', at(6), 0.67, -s * 0.253); // off-centre: short arm takes the weight, long arm throws
+    this.lever[s] = { wedge: this.spawn('wedge', at(5), 0.4), arm: this.spawn('longplank', at(6), 0.67, -s * 0.253) }; // off-centre: short arm takes the weight, long arm throws
     this.spawn('rock', at(7.7), 0.6);
     for (const d of [8.6, 9.2, 9.8, 9.5]) this.spawn('rock', at(d), d === 9.5 ? 0.75 : 0.24);
     this.spawn('boulder', at(11.2), 0.55);
     this.spawn('boulder', at(12.4), 0.55);
-    this.spawn('barrel', at(13.6), 0.45);
-    this.spawn('barrel', at(14.6), 0.45);
+    for (let i = 0; i < 2; i++) this.spawn(i < this.opts.kegs ? 'keg' : 'barrel', at(13.6 + i), 0.45);
     this.spawn('wedge', at(15.9), 0.4);
-    for (let i = 0; i < 4; i++) this.spawn('plank', at(18.5), 0.1 + i * 0.2);
-    this.spawn('longplank', at(18.5), 0.91);
-    for (const d of [21.2, 23.4]) for (let i = 0; i < 3; i++) this.spawn('block', at(d), 0.35 + i * 0.7); // hut walls
-    this.spawn('plank', at(22.3), 2.2); // hut roof
-    this.spawn('king', at(22.3), 0.75, 0, s);
-    for (let i = 0; i < 3; i++) this.spawn('block', at(24.7), 0.35 + i * 0.7);
+    for (let i = 0; i < 4; i++) this.spawn('plank', at(18.2), 0.1 + i * 0.2);
+    this.spawn('longplank', at(18.2), 0.91);
+    const fort = this.opts.forts[s] || 'hut';
+    if (fort === 'tower') { // the king stands on a tall platform: knock it out from under him
+      col(21.2, 4); col(23.4, 4); this.spawn('plank', at(22.3), 2.9);
+      this.spawn('king', at(22.3), 3.75, 0, s);
+      this.spawn('halfblock', at(21.1), 3.35); this.spawn('halfblock', at(23.5), 3.35);
+      col(24.7, 3);
+    } else if (fort === 'bunker') { // double walls and a ballasted roof
+      col(20.19, 3); col(21.2, 3); col(23.4, 3); col(24.41, 3);
+      this.spawn('longplank', at(22.3), 2.21);
+      for (const d of [21.0, 22.3, 23.6]) this.spawn('block', at(d), 2.67);
+      this.spawn('king', at(22.3), 0.75, 0, s);
+    } else {
+      col(21.2, 3); col(23.4, 3); // hut walls
+      this.spawn('plank', at(22.3), 2.2); // hut roof
+      this.spawn('king', at(22.3), 0.75, 0, s);
+      col(24.7, 3);
+      if (fort === 'keep') { // second storey and a curtain wall in front
+        col(21.2, 2, 2.3); col(23.4, 2, 2.3); this.spawn('plank', at(22.3), 3.8);
+        col(20.19, 4);
+      }
+    }
   }
+
+  // Put a fresh lever at the town's firing spot; anything lying in the way is shoved back to the depot.
+  rebuildLever(s) {
+    const at = (d) => s * (this.gap / 2 + d), L = this.lever[s] || {};
+    for (const o of [L.wedge, L.arm]) if (o && !o.gone) { o.gone = true; this._drop(o); }
+    this.objects = this.objects.filter((o) => !o.gone);
+    let n = 0;
+    for (const o of this.objects) {
+      const d = Math.abs(o.x) - this.gap / 2;
+      if (Math.sign(o.x) !== s || d > 8.6 || o.y > 4 || o.kind === 'king' || this.held(o)) continue;
+      o.body.setTranslation({ x: at(9.6 + (n % 4) * 1.3), y: 1 + Math.floor(n / 4) * 1.3 + (o.k.r || o.k.hx) }, true);
+      o.body.setLinvel({ x: 0, y: 0 }, true); o.body.setAngvel(0, true); o.born = this.time; n++;
+    }
+    this.lever[s] = { wedge: this.spawn('wedge', at(5), 0.4), arm: this.spawn('longplank', at(6), 0.67, -s * 0.253) };
+    this.events.push({ type: 'poof', x: at(5.5), y: 0.8 });
+  }
+
+  // Where ammunition sits on the arm, and where the weight should land.
+  leverSpots(s) {
+    const L = this.lever[s];
+    if (!L || !L.arm || L.arm.gone) return null;
+    const a = L.arm, c = Math.cos(a.angle), sn = Math.sin(a.angle), k = a.k;
+    const pt = (lx, ly) => ({ x: a.x + lx * c - ly * sn, y: a.y + lx * sn + ly * c });
+    return { seat: pt(s * (k.hx - 0.5), k.hy + 0.3), strike: pt(-s * (k.hx - 0.45), k.hy), arm: a, wedge: L.wedge };
+  }
+  // Ammunition currently resting on the town's arm.
+  loaded(s) {
+    const L = this.lever[s];
+    if (!L || !L.arm || L.arm.gone) return [];
+    const a = L.arm, c = Math.cos(-a.angle), sn = Math.sin(-a.angle);
+    return this.objects.filter((o) => {
+      if (o.gone || o === a || !AMMO.includes(o.kind) || this.held(o)) return false;
+      const dx = o.x - a.x, dy = o.y - a.y, lx = dx * c - dy * sn, ly = dx * sn + dy * c;
+      return lx * s > 0.3 && Math.abs(lx) < a.k.hx && ly > 0 && ly < a.k.hy + (o.k.r || Math.max(o.k.hx, o.k.hy)) + 0.2 && Math.hypot(o.vx, o.vy) < 2.5;
+    });
+  }
+  held(o) { for (const k in this.hands) if (this.hands[k] && this.hands[k].obj === o) return true; return false; }
 
   // Remove every loose object in one town except its king.
   clearTown(s) {
     for (const o of this.objects) if (Math.sign(o.x) === s && o.kind !== 'king') { o.gone = true; this._drop(o); }
     this.objects = this.objects.filter((o) => !o.gone);
-    if (this.drag && this.drag.obj.gone) this.drag = null;
   }
 
   // Pre-assembled throwing machines. P = how far the pivot is from the gorge edge.
@@ -171,31 +228,39 @@ export class Sim {
     return null;
   }
 
-  grab(wx, wy) {
+  // side: which town's hand grabs. Leave it out to grab with the hand of whichever town the object is in.
+  grab(wx, wy, side = 0, allowKing = false) {
     const p = this.pick(wx, wy);
-    if (!p || Math.abs(p.obj.x) < this.gap / 2) return null;
-    this.drag = { obj: p.obj, lx: p.lx, ly: p.ly, tx: wx, ty: wy, spin: 0, side: Math.sign(p.obj.x) };
+    if (!p || Math.abs(p.obj.x) < this.gap / 2 || this.held(p.obj)) return null;
+    const s = Math.sign(p.obj.x);
+    if ((side && s !== side) || (p.obj.kind === 'king' && !allowKing)) return null;
+    this.hands[s] = { obj: p.obj, lx: p.lx, ly: p.ly, tx: wx, ty: wy, spin: 0, side: s };
     return p.obj;
   }
-  moveDrag(wx, wy) {
-    if (!this.drag) return;
-    const [a, b] = this.townRange(this.drag.side);
-    this.drag.tx = Math.min(b, Math.max(a, wx));
-    this.drag.ty = Math.min(REACH_H, Math.max(0, wy));
+  grabObj(o, lx = 0, ly = 0) {
+    const s = Math.sign(o.x);
+    if (o.gone || this.held(o) || Math.abs(o.x) < this.gap / 2) return null;
+    this.hands[s] = { obj: o, lx, ly, tx: o.x, ty: o.y, spin: 0, side: s };
+    return o;
   }
-  release() {
-    const d = this.drag; this.drag = null;
+  moveDrag(side, wx, wy) {
+    const d = this.hands[side];
+    if (!d) return;
+    const [a, b] = this.townRange(side);
+    d.tx = Math.min(b, Math.max(a, wx));
+    d.ty = Math.min(REACH_H, Math.max(0, wy));
+  }
+  release(side) {
+    const d = this.hands[side]; this.hands[side] = null;
     if (!d || d.obj.gone) return;
     const v = d.obj.body.linvel(), sp = Math.hypot(v.x, v.y);
     if (sp > RELEASE_MAX) d.obj.body.setLinvel({ x: (v.x * RELEASE_MAX) / sp, y: (v.y * RELEASE_MAX) / sp }, true);
     d.obj.letGo = this.time;
   }
 
-  _applyDrag() {
-    const d = this.drag;
-    if (!d) return;
+  _applyDrag(d) {
     const o = d.obj;
-    if (o.gone) { this.drag = null; return; }
+    if (o.gone) { this.hands[d.side] = null; return; }
     const b = o.body, p = b.translation(), a = b.rotation(), v = b.linvel(), w = b.angvel();
     const c = Math.cos(a), s = Math.sin(a);
     const rx = d.lx * c - d.ly * s, ry = d.lx * s + d.ly * c;
@@ -211,13 +276,63 @@ export class Sim {
     b.setAngvel(d.spin ? d.spin * 2.5 : b.angvel() * 0.92, true);
   }
 
+  // Start a look-ahead: a copy of the world in which the hand of `side` lets go right now
+  // (or, with `hold`, lets go of its object at that spot). Step it a little each frame.
+  ghost(side, hold = null, obj = null) {
+    const d = this.hands[side], ho = obj || (d && d.obj);
+    const w = RAPIER.World.restoreSnapshot(this.world.takeSnapshot());
+    if (ho && !ho.gone) {
+      const hb = w.getRigidBody(ho.body.handle);
+      if (hold) { hb.setTranslation(hold, true); hb.setRotation(0, true); }
+      const v = hold ? { x: 0, y: 0 } : hb.linvel(), sp = Math.hypot(v.x, v.y), f = sp > RELEASE_MAX ? RELEASE_MAX / sp : 1;
+      hb.setLinvel({ x: v.x * f, y: v.y * f }, true); hb.setAngvel(0, true);
+    }
+    const tracks = this.objects.filter((o) => !o.gone && o !== ho && Math.sign(o.x) === side && AMMO.includes(o.kind) && Math.abs(o.x) - this.gap / 2 < 12)
+      .map((o) => ({ o, b: w.getRigidBody(o.body.handle), x0: o.x, path: [], far: 0, fast: false, end: false }));
+    const g = -this.world.gravity.y, SUB = 3, dt = DT * SUB;
+    let n = 0, done = false, best = null;
+    const finish = () => {
+      done = true; w.free();
+      for (const t of tracks) if (t.fast && (!best || t.far > best.far)) best = t;
+      if (!best || best.far < 5) return (best = null);
+      const p = best.path, last = p[p.length - 1];
+      best = { path: p, x: last[0], y: last[1], obj: best.o, far: best.far };
+    };
+    return {
+      get done() { return done; },
+      get result() { return best; },
+      cancel() { if (!done) { done = true; w.free(); } },
+      step: (steps) => {
+        for (let i = 0; i < steps && !done; i++) {
+          w.step(); n++;
+          if (n % SUB) continue;
+          let live = false;
+          for (const t of tracks) {
+            if (t.end) continue;
+            const p = t.b.translation(), v = t.b.linvel(), sp = Math.hypot(v.x, v.y);
+            if (!t.fast && sp > 8 && p.y > 1.2) t.fast = true;
+            if (!t.fast) { live = true; continue; }
+            if (t.pv) { // a kink in the flight path means it hit something
+              const ax = (v.x - t.pv.x) / dt, ay = (v.y - t.pv.y) / dt + g;
+              if ((Math.hypot(ax, ay) > 60 && t.path.length > 6) || p.y < -6) { t.end = true; continue; }
+            }
+            t.pv = { x: v.x, y: v.y }; t.path.push([p.x, p.y]);
+            t.far = Math.max(t.far, (p.x - t.x0) * -side); live = true;
+          }
+          if (n > 660 || !live || (n > 200 && !tracks.some((t) => t.fast))) finish();
+        }
+        return done;
+      },
+    };
+  }
+
   step() {
-    this._applyDrag();
+    for (const k in this.hands) if (this.hands[k]) this._applyDrag(this.hands[k]);
     for (const o of this.objects) { const v = o.body.linvel(); o.pvx = v.x; o.pvy = v.y; o.pw = o.body.angvel(); }
     this.world.step(this.eq);
     this.time += DT;
-    const broken = [], held = this.drag && this.drag.obj;
-    const safe = (o) => o === held || this.time - (o.letGo ?? -9) < 0.4 || this.time - o.born < 0.25;
+    const broken = [];
+    const safe = (o) => this.held(o) || this.time - (o.letGo ?? -9) < 0.4 || this.time - o.born < 0.25;
     // Two ways a part gets hurt in a step, and we take the larger:
     //  hit  - something struck it: energy of the approach speed at the point of contact;
     //  jolt - it was knocked into motion (or stopped dead), which also catches blows passed on through a pile.
@@ -243,7 +358,10 @@ export class Sim {
     });
     for (const o of this.objects) {
       const b = o.body, p = b.translation(), v = b.linvel();
-      o.x = p.x; o.y = p.y; o.angle = b.rotation();
+      o.x = p.x; o.y = p.y; o.angle = b.rotation(); o.vx = v.x; o.vy = v.y;
+      const sp = Math.hypot(v.x, v.y);
+      if (!o.flying && sp > 9 && o.y > 1.8 && !this.held(o)) { o.flying = true; o.from = Math.sign(o.x); this.events.push({ type: 'launch', obj: o, side: o.from, x: o.x, y: o.y }); }
+      else if (o.flying && sp < 3) o.flying = false;
       if (o.hurtT > 0) o.hurtT -= DT;
       const dv = Math.hypot(v.x - o.pvx, v.y - o.pvy);
       if (o.y < -GORGE_DEPTH + 2) {
@@ -252,7 +370,7 @@ export class Sim {
         if (o.kind === 'king') this._hurt(o, 1000);
         continue;
       }
-      if (dv > 2.5) this.events.push({ type: 'impact', x: o.x, y: o.y, power: dv, kind: o.kind });
+      if (dv > 2.5) this.events.push({ type: 'impact', x: o.x, y: o.y, power: dv, kind: o.kind, mass: o.mass, obj: o });
       let E = o.hitE || 0;
       if (dv > 3 && !o.onArm && (o.touchedPart || o.touchedGround)) E = Math.max(E, ((0.5 * o.mass * dv * dv) / 1000) * JOLT * (o.touchedPart ? 1 : GROUND_SOFT));
       o.hitE = 0; o.touchedPart = o.touchedGround = o.onArm = false;
@@ -260,7 +378,7 @@ export class Sim {
         if (o.k.tough) o.dmg += E * IMPACT_SCALE;
         if (o.kind === 'king' && !o.dead) this._hurt(o, E * KING_DMG_PER_KJ);
       }
-      if (o.k.crumble && this.time - o.born > o.k.crumble && o !== held) o.dmg = o.k.tough; // small debris turns to dust so it can't pile up as a shield
+      if (o.k.crumble && this.time - o.born > o.k.crumble && !this.held(o)) o.dmg = o.k.tough; // small debris turns to dust so it can't pile up as a shield
       if (o.k.tough && o.dmg >= o.k.tough) broken.push(o);
     }
     for (const o of broken) this._break(o);
@@ -276,11 +394,27 @@ export class Sim {
     o.hp = Math.max(0, o.hp - dmg);
     o.hurtT = 0.35; o.lastHurt = this.time;
     this.events.push({ type: 'hurt', x: o.x, y: o.y, power: dmg, side: o.side });
-    if (o.hp <= 0) o.dead = true;
+    if (o.hp <= 0 && !o.dead) { o.dead = true; this.events.push({ type: 'dead', x: o.x, y: o.y, side: o.side }); }
+  }
+
+  _explode(o) {
+    this.events.push({ type: 'boom', x: o.x, y: o.y, r: BLAST_R });
+    for (const p of this.objects) {
+      if (p === o || p.gone) continue;
+      const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy) || 0.01;
+      if (d > BLAST_R) continue;
+      const f = 1 - d / BLAST_R, dv = f * 15 * (40 / (40 + p.mass)) + f * 2;
+      p.body.applyImpulse({ x: (dx / d) * dv * p.mass, y: (dy / d + 0.35) * dv * p.mass }, true);
+      p.body.applyTorqueImpulse((Math.random() - 0.5) * p.mass * f * 0.6, true);
+      if (p.k.tough) p.dmg += f * f * 14;
+      if (p.kind === 'king' && !p.dead) this._hurt(p, f * f * 75);
+    }
   }
 
   _break(o) {
+    if (o.gone) return;
     o.gone = true;
+    if (o.k.explode) this._explode(o);
     const v = o.body.linvel(), w = o.body.angvel(), n = o.k.into.length;
     const c = Math.cos(o.angle), s = Math.sin(o.angle);
     const span = o.k.shape === 'box' ? o.k.hx : (o.k.r || o.k.hx) * 0.6;
