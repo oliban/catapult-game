@@ -191,7 +191,19 @@ export function drawShot(ctx, kind, r, now, spinSafeNow = now) {
     g.addColorStop(0, light); g.addColorStop(0.55, mid); g.addColorStop(1, dark);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.stroke();
   };
-  if (kind === 'cow') {
+  if (kind === 'bees') {
+    // a straw skep with its little door, and the lodgers already circling
+    for (let i = 0; i < 5; i++) {
+      const y = r * (0.75 - i * 0.36), hw = r * [1, 0.98, 0.86, 0.66, 0.38][i];
+      ctx.fillStyle = i % 2 ? '#d9a63f' : '#efc25a';
+      ctx.beginPath(); ctx.ellipse(0, y, hw, r * 0.25, 0, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+    ctx.fillStyle = '#3a220c'; ctx.beginPath(); ctx.arc(0, r * 0.55, r * 0.24, 0, TAU); ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      const a = now * (3 + i) + i * 1.7;
+      ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 1.5, Math.sin(a * 1.3) * r * 1.1, r * 0.13, 0, TAU); ctx.fill(); ctx.stroke();
+    }
+  } else if (kind === 'cow') {
     const part = (x, y, rx, ry, fill, rot = 0) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x * r, y * r, rx * r, ry * r, rot, 0, TAU); ctx.fill(); ctx.stroke(); };
     // legs stick out every which way, tail trailing
     ctx.strokeStyle = '#1e1416'; ctx.lineCap = 'round';

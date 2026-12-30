@@ -107,6 +107,17 @@ export const RECIPES = {
     }
     return normalise(o, 0.8);
   },
+  buzz() { // a few dozen wings, none quite in tune with another
+    const o = buf(3), lp = lowpass(2400), hp = highpass(160);
+    const bees = Array.from({ length: 9 }, () => ({ f: 170 + rnd() * 110, ph: rnd(), wob: 2 + rnd() * 6 }));
+    for (let i = 0; i < o.length; i++) {
+      const t = i / o.length, s = i / RATE;
+      let v = 0;
+      for (const b of bees) { b.ph += (b.f * (1 + 0.05 * Math.sin(s * b.wob * 6.28))) / RATE; v += (b.ph % 1) * 2 - 1; }
+      o[i] = hp(lp(v)) * Math.min(1, t * 12) * Math.min(1, (1 - t) * 2.5);
+    }
+    return normalise(o, 0.6);
+  },
   ratchet() {
     const o = buf(0.09);
     modes(o, [[vary(1150), 0.008, 0.6], [vary(2400), 0.005, 0.4], [vary(320), 0.014, 0.5]]);

@@ -77,7 +77,7 @@ const FIELDS = {
   storm: { name: 'Stormbreak', gap: 32, wind: 2.8 },
   night: { name: 'Moonlit Chasm', gap: 37, wind: 0, obstacles: [{ x: 0, y: -14, w: 6, h: 44 }] },
 };
-const ARSENAL = { stone: 99, cluster: 3, fire: 3, bomb: 2, iron: 2, cow: 3 };
+const ARSENAL = { stone: 99, cluster: 3, fire: 3, bomb: 2, iron: 2, cow: 3, bees: 2 };
 
 function demo() {
   const keys = Object.keys(FIELDS);
@@ -127,9 +127,9 @@ function howTo() {
     el('div', { class: 'panel help', html: `
       <h3>The trebuchet</h3>Hold to tumble rocks into the counterweight: more rocks, longer throw. Let go and the great arm swings. Click again to loose the sling: early goes high, late goes flat, and too late hammers your own doorstep. With keys: hold Space, release, press again. (The menu can swap back to a drag-to-aim slingshot.)
       <h3>Strike</h3>While a shot is flying, click (or press Space) to use its trick.
-      ${['stone', 'cluster', 'fire', 'bomb', 'iron', 'cow'].map((k) => `<div class="ammo-line"><img src="${ammoIcon(k)}" alt=""> <b>${AMMO[k].name}</b> ${AMMO[k].hint.replace('Click in flight: ', '— ')}</div>`).join('')}
+      ${['stone', 'cluster', 'fire', 'bomb', 'iron', 'cow', 'bees'].map((k) => `<div class="ammo-line"><img src="${ammoIcon(k)}" alt=""> <b>${AMMO[k].name}</b> ${AMMO[k].hint.replace('Click in flight: ', '— ')}</div>`).join('')}
       <h3>Win</h3>Bring down the enemy king: hit him, drop his castle on him, set him alight, or knock him into the gorge.
-      <h3>Camera</h3>Scroll to zoom, right-drag to look around. 1-6 picks ammunition, R restarts, Esc pauses, M mutes everything, N turns just the music off.` }),
+      <h3>Camera</h3>Scroll to zoom, right-drag to look around. number keys pick ammunition, R restarts, Esc pauses, M mutes everything, N turns just the music off.` }),
     button('Back', mainMenu, 'ghost'),
   );
 }
@@ -181,7 +181,7 @@ const THEME_ORDER = ['dawn', 'noon', 'sunset', 'dusk', 'night', 'snow', 'storm']
 let run = null;
 const best = () => +(localStorage.getItem('kingfall.best') || 0);
 function startConquest(seed = 1 + ((Math.random() * 1e6) | 0)) {
-  run = { seed, round: 0, score: 0, ammo: { stone: 7, cluster: 1, fire: 1, bomb: 1, iron: 1, cow: 1 } };
+  run = { seed, round: 0, score: 0, ammo: { stone: 7, cluster: 1, fire: 1, bomb: 1, iron: 1, cow: 1, bees: 1 } };
   siege();
 }
 function siege() {
@@ -266,7 +266,7 @@ function beginBattle(name) {
 function workshop() {
   mode = 'workshop';
   setup = workshop;
-  newMatch({ gap: 27, endless: true, sides: { '-1': { castle: null, ammo: { stone: 99, cluster: 99, fire: 99, bomb: 99, iron: 99, cow: 99 } }, 1: { castle: 'keep', ammo: {} } } }, 'dusk');
+  newMatch({ gap: 27, endless: true, sides: { '-1': { castle: null, ammo: { stone: 99, cluster: 99, fire: 99, bomb: 99, iron: 99, cow: 99, bees: 99 } }, 1: { castle: 'keep', ammo: {} } } }, 'dusk');
   startBuild(FOE, Infinity);
 }
 

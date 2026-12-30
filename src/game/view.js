@@ -179,6 +179,11 @@ export class View {
         case 'hurt':
           if (e.power >= 3) { fx.text(e.x, e.y + 1.6, `-${Math.round(Math.min(e.power, 100))}`, '#ff6b5e', 1.2); this.play('hurt'); fx.spray('spark', e.x, e.y, 8, 5, { decay: 1.6, size: 0.1 }); }
           break;
+        case 'swarm':
+          this.play('buzz');
+          fx.dust(e.x, e.y, 6, 0.6);
+          if (!this.quiet) this.shout('BEES!', '#ffd23f', 2);
+          break;
         case 'helm':
           if (!this.quiet) fx.text(e.x, e.y + 2.6, 'THE HELM HOLDS!', '#cfe0ff', 1.1);
           this.play('stone');
@@ -416,6 +421,7 @@ export class View {
       if (s.boosted) drawBlob(gctx, '120,180,255', s.x, s.y, 3, 0.9);
     }
 
+    this.drawSwarms(ctx, now);
     fx.draw(ctx, gctx);
     this.drawGhost();
     this.drawAim(gctx);
@@ -476,6 +482,19 @@ export class View {
       ammo = null;
     }
     drawTrebuchet(ctx, s, x, y, { s: swing, load, ammo, now: this.now, active: mine && !this.quiet, shake });
+  }
+
+  drawSwarms(ctx, now) {
+    for (const z of this.match.world.swarms) {
+      const spread = 0.6 + Math.min(1, (5 - z.t) * 1.5) * 0.9, n = Math.ceil(40 * Math.min(1, z.t));
+      for (let i = 0; i < n; i++) {
+        const a = now * (5 + (i % 5)) + i * 2.4, rr = spread * (0.35 + ((i * 7) % 10) / 12);
+        const x = z.x + Math.cos(a) * rr, y = z.y + Math.sin(a * 1.4 + i) * rr * 0.8;
+        ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.ellipse(x, y, 0.19, 0.14, 0, 0, TAU); ctx.fill();
+        ctx.fillStyle = '#231608'; ctx.fillRect(x - 0.04, y - 0.13, 0.09, 0.26);
+        ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(x, y + 0.18, 0.09 + 0.03 * Math.sin(now * 60 + i), 0, TAU); ctx.fill();
+      }
+    }
   }
 
   drawBalloon(ctx, gctx, b, now) {

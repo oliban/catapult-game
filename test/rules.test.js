@@ -11,7 +11,8 @@ const run = (m, secs) => { for (let i = 0; i < secs / DT && m.phase !== 'over'; 
 test('a campaign siege is lost as soon as the last shot is spent, even if the enemy could keep firing', () => {
   const lv = LEVELS.find((l) => l.enemy);
   const m = new Match(campaignConfig({ ...lv, ammo: { stone: 1 } }));
-  delete m.sides[-1].ammo.cow; // leave exactly one shot
+  delete m.sides[-1].ammo.cow;
+  delete m.sides[-1].ammo.bees; // leave exactly one shot
   m.fire(10, 2);
   run(m, 14);
   assert.equal(m.phase, 'over');
@@ -41,7 +42,8 @@ test('nothing can be dragged off the cliff while fortifying, and a king who fall
 
 test('your last shot gets to finish burning before the siege counts as lost', () => {
   const m = new Match(campaignConfig({ ...LEVELS[0], ammo: { stone: 1 } }));
-  delete m.sides[-1].ammo.cow; // leave exactly one shot
+  delete m.sides[-1].ammo.cow;
+  delete m.sides[-1].ammo.bees; // leave exactly one shot
   const k = m.world.kings[FOE][0];
   m.fire(10, 2);
   const beam = m.world.addPiece('wood', k.x + 1.2, k.y, 0.42, 6);

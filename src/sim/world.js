@@ -13,7 +13,8 @@ const SPREAD_EVERY = 1.1;
 // collision bits: each side's castle has its own, so a fresh throw can be let past the thrower's walls
 const SIDE_BIT = { '-1': 2, 1: 4 };
 const GHOST = 0.5; // seconds a trebuchet stone takes to clear its own town
-const FUSE = 0.6; // seconds a powder keg lasts once the flames reach it
+const FUSE = 0.6;
+const SWARM = { life: 5, speed: 5, sting: 15 }; // seconds, m/s, damage per second // seconds a powder keg lasts once the flames reach it
 
 export class World {
   constructor({ gap = 30, heights = [0, 0], obstacles = [], wind = 0, seed = 1 } = {}) {
@@ -27,6 +28,7 @@ export class World {
     this.eq = new RAPIER.EventQueue(true);
     this.objects = [];
     this.balloons = [];
+    this.swarms = [];
     this.byCollider = new Map();
     this.lastHit = new Map();
     this.events = [];
@@ -238,6 +240,19 @@ export class World {
     this.explode(x, y, AMMO[shot.kind].burst);
   }
 
+  _swarms() {
+    for (const z of this.swarms) {
+      z.t -= DT;
+      const prey = (this.kings[-z.side] || []).filter((k) => !k.dead && !k.gone)
+        .sort((a, b) => Math.hypot(a.x - z.x, a.y - z.y) - Math.hypot(b.x - z.x, b.y - z.y))[0];
+      if (!prey) continue;
+      const dx = prey.x - z.x, dy = prey.y - z.y, d = Math.hypot(dx, dy);
+      if (d > 0.3) { z.x += (dx / d) * SWARM.speed * DT; z.y += (dy / d) * SWARM.speed * DT; }
+      if (d < 1.3) this._hurt(prey, SWARM.sting * DT, true);
+    }
+    this.swarms = this.swarms.filter((z) => z.t > 0);
+  }
+
   _fire() {
     const burning = [];
     for (const o of this.objects) if (o.burn > 0 && !o.gone) burning.push(o);
@@ -321,6 +336,13 @@ export class World {
       if (E > 0.6) this.events.push({ type: 'impact', x: c.x, y: c.y, power: E, mat: c.type === 'piece' ? c.mat : c.type });
     });
     for (const s of bursts) if (!s.gone) this._burst(s);
+    // a hive breaks open on the first thing it touches
+    for (const s of this.objects) if (s.kind === 'bees' && s.hit && !s.gone) {
+      this.swarms.push({ x: s.body.translation().x, y: s.body.translation().y, side: s.side, t: SWARM.life });
+      this.events.push({ type: 'swarm', x: s.body.translation().x, y: s.body.translation().y });
+      this._remove(s);
+    }
+    this._swarms();
 
     this._fire();
     this._balloons();
@@ -416,6 +438,7 @@ export class World {
 
   // Is anything still happening? Used to end a turn.
   busy() {
+    if (this.swarms.length) return true;
     for (const o of this.objects) {
       if (o.type === 'shot' || o.burn > 0) return true;
       const v = o.body.linvel();
