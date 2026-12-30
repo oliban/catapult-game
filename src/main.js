@@ -129,6 +129,12 @@ function howTo() {
 }
 
 function levelSelect() {
+const mapFits = () => innerWidth >= 760 && innerHeight >= 560;
+// turning the phone or resizing the window swaps between map and list
+addEventListener('resize', () => {
+  if (screen.querySelector(mapFits() ? '.campaign.as-list' : '.campaign.as-map')) levelSelect();
+});
+
   const got = load();
   const open = (i) => i === 0 || got[LEVELS[i].id] > 0 || got[LEVELS[i - 1].id] > 0; // won levels stay open when new ones are added
   const pick = (i) => { unlockAudio(); sfx.click(); playLevel(i); };
@@ -136,7 +142,7 @@ function levelSelect() {
   // small screens get a plain list, where the names stay readable
   const list = () => el('div', { class: 'levels' }, LEVELS.map((lv, i) => el('button', { class: 'panel card', disabled: !open(i), onclick: () => pick(i) },
     el('div', { class: 'num' }, open(i) ? String(i + 1) : '🔒'), el('div', { class: 'name' }, lv.name), stars(got[lv.id] || 0))));
-  page('shade',
+  page(`shade campaign ${mapFits() ? 'as-map' : 'as-list'}`,
     el('h2', {}, 'Campaign'),
     el('div', { class: 'tagline' }, `★ ${total} of ${LEVELS.length * 3}`),
     innerWidth >= 760 && innerHeight >= 560 ? campaignMap(LEVELS, got, open, el, pick) : list(),
@@ -572,7 +578,7 @@ addEventListener('keydown', (e) => {
 let last = performance.now(), acc = 0, lastTurn = 0, endDelay = 0;
 function advance(dt) {
   if (!paused) {
-    acc += dt * view.timeScale();
+    acc = view.playback ? 0 : acc + dt * view.timeScale(); // the battle holds still while the past is on screen
     for (let n = 0; acc >= DT && n < 10; n++, acc -= DT) match.step();
     if (acc > DT * 10) acc = 0;
     view.update(dt);

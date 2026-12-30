@@ -131,7 +131,7 @@ export class View {
           fx.shake = Math.max(fx.shake, Math.min(e.power, 60) * 0.006);
           break;
         case 'firsthit':
-          if (!this.quiet && Object.values(w.kings).flat().some((k) => !k.gone && Math.hypot(k.x - e.x, k.y - e.y) < 1.3)) this.shout('BULLSEYE!', '#8dffb0', 2);
+          if (!this.quiet && !m.sides[e.shot.side].gunner && (w.kings[-e.shot.side] || []).some((k) => !k.gone && Math.hypot(k.x - e.x, k.y - e.y) < 1.3)) this.shout('BULLSEYE!', '#8dffb0', 2);
           this.scar(e.x, e.y, e.kind === 'ember' ? 0.4 : 0.9, e.kind === 'ember' || e.kind === 'fire');
           if (e.kind === 'stone' || e.kind === 'iron') { fx.dust(e.x, e.y, 10, 0.9); fx.shake = Math.max(fx.shake, 0.35); }
           break;
@@ -171,7 +171,8 @@ export class View {
         case 'kingdown': {
           fx.crown(e.x, e.y);
           this.play('kingdown');
-          if (!this.quiet && m.sides[-e.side].shots === 1) this.shout('ONE SHOT, ONE CROWN!', '#ffd23f', 4);
+          // praise only a person who finished it with their very first stone
+          if (!this.quiet && !m.sides[-e.side].gunner && m.sides[-e.side].shots === 1 && !m.aliveKings(e.side)) this.shout('ONE SHOT, ONE CROWN!', '#ffd23f', 4);
           if (e.side === FOE || m.sides[FOE].gunner == null) fx.confetti(e.x, e.y);
           this.hold = { x: e.x, y: Math.max(e.y, w.ground(e.side) + 2), t: 1.9 };
           this.manual = 0;
@@ -215,9 +216,12 @@ export class View {
 
   // ---------- instant replay ----------
   startReplay() {
-    const play = this.quiet ? null : this.tape.start();
+    const m = this.match, loser = -m.winner;
+    const decided = m.phase === 'over' && m.hasKing(loser) && !m.aliveKings(loser);
+    const play = this.quiet || !decided ? null : this.tape.start();
     if (!play) return false;
     this.playback = { ...play, frame: this.tape.frames[play.i] };
+    this.scorch = [...this.fx.scorch];
     this.fx.clear();
     this.waves = [];
     this.slow = 0;
@@ -230,6 +234,7 @@ export class View {
     if (!this.playback) return;
     this.playback = null;
     this.fx.clear();
+    this.fx.scorch = this.scorch;
   }
 
   updateReplay(dt) {
@@ -263,13 +268,17 @@ export class View {
     if (!this.playback) return this.render(dt);
     const w = this.match.world, live = w.objects;
     const keep = [];
-    w.objects = this.playback.frame.objects.map(([o, x, y, angle, dmg, burn]) => {
-      keep.push([o, o.x, o.y, o.angle, o.dmg, o.burn, o.gone]);
+    w.objects = this.playback.frame.objects.map(([o, x, y, angle, dmg, burn, dead, hp, hurtT]) => {
+      keep.push([o, o.x, o.y, o.angle, o.dmg, o.burn, o.gone, o.dead, o.hp, o.hurtT]);
       Object.assign(o, { x, y, angle, dmg, burn, gone: false });
+      if (o.type === 'king') Object.assign(o, { dead, hp, hurtT });
       return o;
     });
     this.render(dt);
-    for (const [o, x, y, angle, dmg, burn, gone] of keep) Object.assign(o, { x, y, angle, dmg, burn, gone });
+    for (const [o, x, y, angle, dmg, burn, gone, dead, hp, hurtT] of keep) {
+      Object.assign(o, { x, y, angle, dmg, burn, gone });
+      if (o.type === 'king') Object.assign(o, { dead, hp, hurtT });
+    }
     w.objects = live;
   }
 

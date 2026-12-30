@@ -11,7 +11,7 @@ export class Tape {
     const t = world.time;
     this.frames.push({
       t,
-      objects: world.objects.filter((o) => !o.gone).map((o) => [o, o.x, o.y, o.angle, o.dmg, o.burn]),
+      objects: world.objects.filter((o) => !o.gone).map((o) => [o, o.x, o.y, o.angle, o.dmg, o.burn, o.dead, o.hp, o.hurtT]),
       events: events.filter((e) => FX.includes(e.type)),
     });
     while (this.frames.length && this.frames[0].t < t - KEEP) this.frames.shift();

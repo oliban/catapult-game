@@ -131,6 +131,7 @@ export class Match {
     this.winner = winner;
     this.world.events.push({ type: 'over', winner });
   }
+    this.world.decided = true; // nothing that happens now can take the other king too
 
   _checkKings() {
     if (this.phase === 'over' || this.cfg.endless) return;
@@ -198,8 +199,8 @@ export function campaignConfig(lv) {
     wind: lv.wind || 0,
     campaign: lv,
     sides: {
-      '-1': { castle: lv.enemy ? lv.home || 'keep' : null, ammo: lv.ammo },
-      1: { castle: lv.castle, ammo: lv.enemy?.ammo || {}, ai: lv.enemy?.skill },
+      '-1': { castle: enemy ? lv.home || 'keep' : null, ammo },
+      1: { castle: lv.castle, ammo: enemy?.ammo || {}, ai: enemy?.skill },
     },
   };
 }
