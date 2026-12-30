@@ -43,6 +43,9 @@ export class Gunner {
         const sp = sim.leverSpots(s);
         const weight = sim.objects.find((o) => this.mine(o) && o.mass > 90 && sp && Math.abs(o.x - sp.strike.x) < 1.6 && o.y < 2.2);
         if (this.assist) { // squire: wait for the arm to be free and at rest, then load a rock
+          if (weight && !sim.loaded(s).length && Math.hypot(weight.vx, weight.vy) < 0.4 && Math.abs(sp.arm.body.angvel()) < 0.3 && this.grab(weight)) { // spent boulder: set it down by the parapet
+            this.way = [[weight.x, 2.5], [this.at(1.7), 2.5], [this.at(1.7), 0.8, 0.6]]; this.go2('carry', 'check', 0.2); break;
+          }
           if (weight || sim.loaded(s).length || sp.arm.angle * -s < 0.25 || Math.abs(sp.arm.body.angvel()) > 0.3) { this.go('check', 0.25); break; }
           this.go('load', 0.15); break;
         }

@@ -231,7 +231,7 @@ function supply(dt) {
 const TUT = [
   ['Your catapult is loaded. Pick up a <b>boulder</b>, lift it high above the <b>short end</b> of the arm (nearest the gorge).', () => aim && hold()],
   ['The dotted arc shows where the shot lands. <b>Higher drop, longer shot.</b> Let go!', () => stats.shots > 0],
-  ['Lift the boulder off the arm. Your <b>squire reloads</b> the cradle with a rock as soon as the arm swings back.', () => sim.loaded(ME).length > 0 && tutT > 2],
+  ['Your <b>squire</b> lifts the boulder off and reloads the cradle with a rock. Then it is your turn again: one drag per shot.', () => sim.loaded(ME).length > 0 && tutT > 2],
   ['Smash the hut and hit the red king. Need more range? Drop the boulder a little <b>closer to the pivot</b>.', () => tutT > 9],
 ];
 function tutorial(dt) {
