@@ -4,12 +4,12 @@ import { Match, campaignConfig, PLAYER, FOE } from './game/match.js';
 import { LEVELS } from './game/levels.js';
 import { View } from './game/view.js';
 import { conquestConfig } from './game/conquest.js';
-import { PIECES, placement } from './game/build.js';
+import { PIECES, placement, fortifyFor } from './game/build.js';
 import { THEMES } from './render/themes.js';
 import { TEAM } from './render/sprites.js';
 import { clamp } from './render/util.js';
 import { ammoIcon } from './ui/icons.js';
-import { sfx, unlockAudio, startMusic, setAmbience, toggleMute, isMuted } from './audio/index.js';
+import { sfx, unlockAudio, startMusic, setAmbience, toggleMute, isMuted, toggleMusic, isMusicOn } from './audio/index.js';
 
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
@@ -95,12 +95,18 @@ function mainMenu() {
     button('Duel the computer', () => duelSetup(false), 'big'),
     button('Two players', () => duelSetup(true), 'big'),
     button('Workshop', workshop, 'big ghost'),
-    el('div', { class: 'row' }, button('How to play', howTo, 'small ghost'), muteButton()),
+    el('div', { class: 'row' }, button('How to play', howTo, 'small ghost'), musicButton(), muteButton()),
   );
 }
 
 function muteButton() {
   const b = button(isMuted() ? 'Sound: off' : 'Sound: on', () => { b.textContent = toggleMute() ? 'Sound: off' : 'Sound: on'; }, 'small ghost');
+  return b;
+}
+
+function musicButton() {
+  const label = () => (isMusicOn() ? 'Music: on' : 'Music: off');
+  const b = button(label(), () => { toggleMusic(); b.textContent = label(); }, 'small ghost');
   return b;
 }
 
@@ -112,7 +118,7 @@ function howTo() {
       <h3>Strike</h3>While a shot is flying, click (or press Space) to use its trick.
       ${['stone', 'cluster', 'fire', 'bomb', 'iron'].map((k) => `<div class="ammo-line"><img src="${ammoIcon(k)}" alt=""> <b>${AMMO[k].name}</b> ${AMMO[k].hint.replace('Click in flight: ', '— ')}</div>`).join('')}
       <h3>Win</h3>Bring down the enemy king: hit him, drop his castle on him, set him alight, or knock him into the gorge.
-      <h3>Camera</h3>Scroll to zoom, right-drag to look around. 1-5 picks ammunition, R restarts, Esc pauses, M mutes.` }),
+      <h3>Camera</h3>Scroll to zoom, right-drag to look around. 1-5 picks ammunition, R restarts, Esc pauses, M mutes everything, N turns just the music off.` }),
     button('Back', mainMenu, 'ghost'),
   );
 }
@@ -305,6 +311,7 @@ function endBuild() {
   view.manual = 0;
   canvas.classList.remove('build');
   if (mode === 'versus' && side === PLAYER) { hud.replaceChildren(); startBuild(FOE, 24); return; }
+  if (mode === 'duel' && fortifyFor(match.world, FOE, Math.round(8 + duel.skill * 20), Math.random)) match.world.settle(1);
   if (mode === 'workshop') {
     startHud('Workshop', 'Unlimited ammunition. Press B to go back to building.');
   } else beginBattle(FIELDS[duel.field].name);
@@ -383,7 +390,7 @@ function pauseMenu() {
     button('Resume', resume, 'big'),
     button(mode === 'conquest' ? 'Abandon and start over' : 'Restart', () => setup(), 'big ghost'),
     button('Main menu', mainMenu, 'big ghost'),
-    muteButton());
+    el('div', { class: 'row' }, musicButton(), muteButton()));
 }
 function resume() { paused = false; screen.replaceChildren(); }
 
@@ -500,6 +507,7 @@ addEventListener('keydown', (e) => {
   const k = e.key;
   unlockAudio();
   if (k === 'm' || k === 'M') { toggleMute(); return; }
+  if (k === 'n' || k === 'N') { toggleMusic(); return; }
   if (mode === 'menu') return;
   if (k === 'Escape') { if (drag) cancelAim(); else if (paused) resume(); else if (!ended) pauseMenu(); return; }
   if (build) {

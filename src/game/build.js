@@ -37,3 +37,25 @@ export function placement(world, side, piece, x, y, rotated) {
   }
   return { x, y: cy, w, h, ok };
 }
+
+// The computer spends the same budget: blocks dropped where there is room, mostly shielding its king.
+export function fortifyFor(world, side, budget, rand) {
+  const king = world.kings[side]?.[0];
+  if (!king) return 0;
+  const kingD = king.x * side - world.gap / 2;
+  let placed = 0;
+  for (let tries = 0; tries < 60 && budget > 0; tries++) {
+    const kind = rand() < 0.7 ? 'block' : 'ice';
+    const piece = PIECES[kind];
+    if (piece.cost > budget) break;
+    // a column or two in front of the king, on the gorge side
+    const d = kingD - 2.8 - Math.floor(rand() * 2) * 1.15;
+    const x = world.at(side, d);
+    const at = placement(world, side, piece, x, world.ground(side) + 14, false);
+    if (!at.ok || at.y > world.ground(side) + 4.5) continue;
+    world.addPiece(piece.mat, at.x, at.y, piece.w, piece.h);
+    budget -= piece.cost;
+    placed++;
+  }
+  return placed;
+}

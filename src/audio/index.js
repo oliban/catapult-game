@@ -6,6 +6,7 @@ const LOUD = 0.55;
 let ac, master, sfxBus, musicBus, ambBus, roomIn;
 let muted = typeof localStorage !== 'undefined' && localStorage.getItem('kingfall.muted') === '1';
 let mood = null, theme = null;
+let musicOff = typeof localStorage !== 'undefined' && localStorage.getItem('kingfall.nomusic') === '1';
 const last = {};
 const cache = new Map();
 
@@ -19,7 +20,7 @@ export function unlockAudio() {
   comp.connect(ac.destination);
   master = ac.createGain(); master.gain.value = muted ? 0 : LOUD; master.connect(comp);
   sfxBus = ac.createGain(); sfxBus.connect(master);
-  musicBus = ac.createGain(); musicBus.gain.value = 0.42; musicBus.connect(master);
+  musicBus = ac.createGain(); musicBus.gain.value = musicOff ? 0 : 0.42; musicBus.connect(master);
   ambBus = ac.createGain(); ambBus.gain.value = 0.5; ambBus.connect(master);
   const room = ac.createConvolver();
   const echo = impulse(1.7, ac.sampleRate), ir = ac.createBuffer(1, echo.length, ac.sampleRate);
@@ -38,6 +39,15 @@ export function toggleMute() {
   return muted;
 }
 export const isMuted = () => muted;
+
+// music on its own, for players who want only the sounds of the siege
+export function toggleMusic() {
+  musicOff = !musicOff;
+  localStorage.setItem('kingfall.nomusic', musicOff ? '1' : '0');
+  if (musicBus) musicBus.gain.value = musicOff ? 0 : 0.42;
+  return !musicOff;
+}
+export const isMusicOn = () => !musicOff;
 
 function toBuffer(data) {
   const b = ac.createBuffer(1, data.length, RATE);
