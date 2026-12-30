@@ -56,7 +56,7 @@ function start(cfg) {
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   spawnFolk();
   ammo = {}; ammoT = 22; balloon = null; balloonT = 16; balloonN = Math.floor(rnd(3));
-  if (cfg.mode !== 'attract' && cfg.mode !== 'sandbox') for (const s of cfg.mode === 'versus' ? [-1, 1] : [-1]) { const x = cfg.mode === 'campaign' ? save.up.ammo : 0; ammo[s] = { sel: 'stone', n: { triple: 3 + x, keg: 2 + x, fire: 2 + x } }; }
+  if (cfg.mode !== 'attract' && cfg.mode !== 'sandbox') for (const s of cfg.mode === 'versus' ? [-1, 1] : [-1]) { const x = cfg.mode === 'campaign' ? save.up.ammo : 0; ammo[s] = { sel: 'stone', n: { triple: 3 + x, keg: 2 + x, fire: 2 + x, anvil: 2 + x, bell: 1 + x } }; }
   blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
   tut = cfg.tutorial ? 0 : -1; tutT = 0; ME = -1; turnT = TURN;
   fit();
@@ -206,7 +206,7 @@ addEventListener('keydown', (e) => {
   if (k === 'e' || k === 'd') mouse.spin = -1;
   if (k === 'f') fit();
   if (k === ' ' && phase === 'play' && sim && G.mode !== 'attract' && G.mode !== 'sandbox') { e.preventDefault(); sim.trick(ME); }
-  if ('1234'.includes(k) && k) pickAmmo(['stone', 'triple', 'keg', 'fire'][+k - 1]);
+  if ('123456'.includes(k) && k) pickAmmo(['stone', 'triple', 'keg', 'fire', 'anvil', 'bell'][+k - 1]);
   if (k === 'p' || k === 'escape') togglePause();
   if (k === 'm') { setMuted(!isMuted()); ui(); }
   if (k === 'n') { setMusicOn(!isMusicOn()); ui(); }
@@ -216,7 +216,7 @@ addEventListener('resize', () => { resize(); fit(); });
 addEventListener('blur', () => { if (G.mode !== 'attract' && phase === 'play' && G.mode !== 'sandbox' && !paused) togglePause(); });
 
 // ---------- ammunition: what the squire's rock turns into once it lies in the cradle ----------
-const SHOTS = { stone: 'rock', triple: 'rock', keg: 'keg', fire: 'firepot' };
+const SHOTS = { stone: 'rock', triple: 'rock', keg: 'keg', fire: 'firepot', anvil: 'anvil', bell: 'bell' };
 let ammo = {}, ammoT = 0;
 function pickAmmo(t) {
   const a = ammo[ME];
@@ -274,7 +274,7 @@ function popBalloon(side) {
   stirFolk('cheer', side);
   const mine = side === ME || G.mode === 'versus';
   if (b.kind === 'ammo') {
-    const a = ammo[side]; if (a) { a.n.triple++; a.n.keg++; a.n.fire++; ammoUi(); }
+    const a = ammo[side]; if (a) { for (const t in a.n) a.n[t]++; ammoUi(); }
     float(mine ? '+1 of every special shot!' : 'They got the supplies!', b.x, y + 1, '#ffe08a', 1.3);
   } else if (b.kind === 'heal') {
     const k = sim.kings[side]; if (k && !k.dead) k.hp = Math.min(k.maxHp, k.hp + 30);
@@ -321,7 +321,7 @@ function supply(dt) {
   ammoT -= dt;
   if (ammoT <= 0) { // the odd special shot arrives with the supplies
     ammoT = 22;
-    for (const s in ammo) { const n = ammo[s].n, t = ['triple', 'keg', 'fire'].sort((x, y) => n[x] - n[y])[0]; if (n[t] < 4) { n[t]++; if (+s === ME) { ammoUi(); const L = sim.lever[ME]; if (L) float('+1 ' + { triple: 'Scatter', keg: 'Powder keg', fire: 'Fire pot' }[t], L.px, 3.2, '#ffe08a', 0.9); sfx('supply', { power: 0.5 }); } } }
+    for (const s in ammo) { const n = ammo[s].n, t = ['triple', 'keg', 'fire', 'anvil', 'bell'].sort((x, y) => n[x] - n[y] + Math.random() - 0.5)[0]; if (n[t] < 4) { n[t]++; if (+s === ME) { ammoUi(); const L = sim.lever[ME]; if (L) float('+1 ' + { triple: 'Scatter', keg: 'Powder keg', fire: 'Fire pot', anvil: 'Anvil', bell: 'Bell' }[t], L.px, 3.2, '#ffe08a', 0.9); sfx('supply', { power: 0.5 }); } } }
   }
   if (G.kegs) {
     supplyT.keg -= dt;
@@ -337,7 +337,7 @@ const TUT = [
   ['The dotted arc shows where the shot lands. <b>Higher drop, longer shot.</b> Let go!', () => stats.shots > 0],
   ['Your <b>squire</b> lifts the boulder off and reloads the cradle with a rock. Then it is your turn again: one drag per shot.', () => sim.loaded(ME).length > 0 && tutT > 2],
   ['While your shot is in the air, <b>click</b> (or press Space) to <b>slam</b> it straight down on their heads.', () => tutT > 8],
-  ['Bottom right: choose <b>Scatter</b>, <b>Powder keg</b> or <b>Fire pot</b> (keys 1-4). Fire burns roofs and roasts kings.', () => tutT > 8],
+  ['Bottom right: choose your shot (keys 1-6). <b>Fire</b> burns roofs and kings, the <b>anvil</b> hits hardest, the <b>bell</b> stuns their gunner.', () => tutT > 8],
   ['Smash the hut and hit the red king. He keeps <b>powder kegs</b> on his roof and by his wall: a hit there goes off with a bang.', () => tutT > 9],
 ];
 function tutorial(dt) {
@@ -529,6 +529,17 @@ function drawPot(r) { // a clay pot of burning pitch
   ctx.fillStyle = '#5c2410'; ctx.fillRect(-r * 0.55, -r * 1.02, r * 1.1, r * 0.22);
   ctx.strokeStyle = 'rgba(255,220,170,.35)'; ctx.lineWidth = 0.03; ctx.beginPath(); ctx.arc(0, 0, r * 0.7, 3.5, 4.6); ctx.stroke();
 }
+function drawAnvil(hx, hy) {
+  ctx.fillStyle = stoneFill('#6c7480', '#2c3038', -hy, hy);
+  ctx.beginPath(); ctx.moveTo(-hx * 1.25, -hy); ctx.lineTo(hx, -hy); ctx.lineTo(hx, -hy * 0.35); ctx.lineTo(hx * 0.45, -hy * 0.1); ctx.lineTo(hx * 0.45, hy * 0.45); ctx.lineTo(hx * 0.85, hy); ctx.lineTo(-hx * 0.85, hy); ctx.lineTo(-hx * 0.45, hy * 0.45); ctx.lineTo(-hx * 0.45, -hy * 0.1); ctx.lineTo(-hx * 1.25, -hy * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(-hx * 1.1, -hy, hx * 2, 0.05);
+}
+function drawBell(r) {
+  ctx.fillStyle = stoneFill('#f2d06b', '#a8781e', -r, r);
+  ctx.beginPath(); ctx.moveTo(-r * 0.3, -r); ctx.quadraticCurveTo(-r * 0.75, -r * 0.6, -r * 0.75, r * 0.3); ctx.lineTo(-r * 1.05, r * 0.8); ctx.lineTo(r * 1.05, r * 0.8); ctx.lineTo(r * 0.75, r * 0.3); ctx.quadraticCurveTo(r * 0.75, -r * 0.6, r * 0.3, -r); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5a3d12'; ctx.beginPath(); ctx.arc(0, r * 0.9, r * 0.2, 0, 7); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(-r * 0.45, -r * 0.5, r * 0.14, r * 0.8);
+}
 function drawBarrel(r, keg) {
   const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 0, 0, 0, r); g.addColorStop(0, keg ? '#e0594a' : '#d39a58'); g.addColorStop(1, keg ? '#7c1f18' : '#8a5a2c');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
@@ -583,6 +594,8 @@ function drawObject(o, held) {
   else if (k.pts) drawPoly(k.pts, k.r, o.seed);
   else if (o.kind === 'barrel' || o.kind === 'keg') drawBarrel(k.r, o.kind === 'keg');
   else if (o.kind === 'firepot') drawPot(k.r);
+  else if (o.kind === 'anvil') drawAnvil(k.hx, k.hy);
+  else if (o.kind === 'bell') drawBell(k.r);
   else if (o.kind === 'wedge') drawWedge(k.hx, k.hy, o.seed);
   else {
     drawWood(k.hx, k.hy, o.seed, k.lips);
@@ -660,6 +673,11 @@ function handleEvents() {
       if (ev.side === ME && ev.obj.byAmmo && ammo[ME] && ammo[ME].n[ev.obj.byAmmo] > 0) { const a = ammo[ME]; if (--a.n[ev.obj.byAmmo] <= 0) a.sel = 'stone'; ammoUi(); }
     } else if (ev.type === 'smash') {
       fx('dust', ev.x, ev.y, 8); burst(ev.x, ev.y, 8, 'star', 3); shake = Math.max(shake, 0.35); hitStop = Math.max(hitStop, 0.04); sfx('thud', { ...p, power: 1 });
+    } else if (ev.type === 'bell') { // the great bell deafens their gunner for a while
+      rings.push({ x: ev.x, y: ev.y, t: 0 }); sfx('star', { ...p, rate: 0.5, power: 1 }); setTimeout(() => sfx('star', { rate: 0.5, power: 0.6 }), 350); stirFolk('panic', 0, ev.x);
+      const g = gunners.find((q) => q.side === ev.side && !q.assist);
+      if (g) { g.timer = Math.max(g.timer, 8); float('Gunner stunned!', ev.x, ev.y + 2.2, '#ffe08a', 1.2); }
+      quip(ev.side, ['My ears!', 'WHAT?', 'Who rang that?!', 'I can\'t hear a thing!']);
     } else if (ev.type === 'slam') {
       burst(ev.x, ev.y, 10, 'star', 4); fx('poof', ev.x, ev.y); sfx('whoosh', { ...p, power: 1 }); shake = Math.max(shake, 0.12);
     } else if (ev.type === 'fire') {
@@ -676,7 +694,7 @@ function handleEvents() {
           if (stats.streak >= 2) {
             float(`${stats.streak} in a row!`, ev.x, ev.y + 3.4, '#8be2ff', 1.2); sfx('star', { rate: 0.9 + stats.streak * 0.12 });
             const a = ammo[ME];
-            if (a && stats.streak % 3 === 0) { const t = ['triple', 'keg', 'fire'][Math.floor(rnd(3))]; a.n[t]++; ammoUi(); banner('Hat-trick! Bonus shot', 1300); sfx('cheer', { power: 0.5 }); }
+            if (a && stats.streak % 3 === 0) { const t = ['triple', 'keg', 'fire', 'anvil', 'bell'][Math.floor(rnd(5))]; a.n[t]++; ammoUi(); banner('Hat-trick! Bonus shot', 1300); sfx('cheer', { power: 0.5 }); }
           }
         }
         if (ev.side !== ME) { stats.hits++; if (dmg >= 26) { banner('Direct hit!', 1200); sfx('cheer', { power: 0.5 }); } }
@@ -1029,7 +1047,11 @@ function drawParticles() {
   }
 }
 
-let confetti = 0;
+let confetti = 0, rings = [];
+function drawRings(dt) { // sound waves off the bell
+  for (const r of rings) { r.t += dt; for (let i = 0; i < 3; i++) { const k = r.t * 1.1 - i * 0.18; if (k <= 0 || k > 1) continue; ctx.strokeStyle = `rgba(255,224,138,${(1 - k) * 0.8})`; ctx.lineWidth = 0.12; ctx.beginPath(); ctx.arc(r.x, r.y, 0.5 + k * 5, 0, 7); ctx.stroke(); } }
+  rings = rings.filter((r) => r.t < 1.6);
+}
 function drawConfetti(dt) { // a shower of paper when a king falls
   if (confetti <= 0) return; confetti -= dt;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1157,7 +1179,7 @@ function update(dt) {
     endDrag(); ME = -ME; turnT = TURN; hover = null; ammoUi();
     banner(`<span style="color:${ME < 0 ? '#9cc0ff' : '#ff9d94'}">${ME < 0 ? 'Blue' : 'Red'}'s turn</span>`, 900); sfx('horn', { power: 0.3, rate: ME < 0 ? 1 : 1.2 });
   }
-  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Pick your shot with <b>1-4</b>. Lift a boulder high over the short end of the arm and let go. <b>Click while the shot flies</b> to slam it down.', 9); }
+  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Pick your shot with <b>1-6</b>. Lift a boulder high over the short end of the arm and let go. <b>Click while the shot flies</b> to slam it down.', 9); }
   if ((phase === 'play' || phase === 'ending') && frame % 2 === 0 && G.mode !== 'sandbox') {
     rec.push(sim.objects.map((o) => ({ kind: o.kind, k: o.k, x: o.x, y: o.y, angle: o.angle, seed: o.seed, dmg: o.dmg, side: o.side, hp: o.hp, maxHp: o.maxHp, dead: o.dead, hurtT: o.hurtT, cup: o.cup, flying: o.flying })));
     if (rec.length > 170) rec.shift();
@@ -1234,6 +1256,7 @@ function render() {
   for (const o of held) if (!o.gone) drawObject(o, true);
   if (hover && !hover.gone && !mouse.mode && !sim.held(hover)) { ctx.strokeStyle = 'rgba(255,245,170,.95)'; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.arc(hover.x, hover.y, (hover.k.r || Math.hypot(hover.k.hx, hover.k.hy)) + 0.14, 0, 7); ctx.stroke(); }
   drawParticles();
+  drawRings(1 / 60);
   if (P.amb) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = P.amb; ctx.fillRect(cam.x - W / cam.z, cam.y - H / cam.z, (2 * W) / cam.z, (2 * H) / cam.z); ctx.globalCompositeOperation = 'source-over'; }
   drawLights();
   if (!scene) drawHands();

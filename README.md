@@ -18,7 +18,7 @@ No build step: plain ES modules, Canvas 2D, Rapier 2D physics, synthesized Web A
 - Lift a boulder above the short end of the arm (nearest the gorge) and let go. The dotted arc shows where the shot
   will land before you drop: higher drop, longer shot; closer to the pivot, longer still.
 - Your squire reloads the cradle with rocks. Put a powder keg, a half block or a second rock in yourself for variety.
-- Keys 1-4 pick the shot: stone, scatter (three stones), powder keg or fire pot. Fire burns timber, kings and powder.
+- Keys 1-6 pick the shot: stone, scatter (three stones), powder keg, fire pot, anvil (hits hardest) or bell (stuns their gunner). Fire burns timber, kings and powder.
 - Click or press Space while your shot is in the air to slam it straight down; a flying keg goes off instead.
 - A landing shot smashes the masonry around it and shakes the king; no single volley takes more than 60 off a king.
 - Shoot the supply balloon over the gorge for special shots, health or a rain of stones.

@@ -34,11 +34,13 @@ export const KINDS = {
   keg:       { shape: 'ball', r: 0.42, density: 27, friction: 0.8, rest: 0.1, into: [], tough: 2, explode: true, accel: 200, vmax: 16 },
   firepot:   { shape: 'ball', r: 0.34, density: 42, friction: 0.8, rest: 0.05, into: [], tough: 0.5, fire: true, accel: 200, vmax: 16 },
   crate:     { shape: 'box', hx: 0.5, hy: 0.35, density: 45, friction: 0.8, rest: 0.05, into: ['stave', 'stave'], tough: 2.2, accel: 200, vmax: 16 },
+  anvil:     { shape: 'box', hx: 0.32, hy: 0.22, density: 52, friction: 0.8, rest: 0.02, into: [], tough: 1e9, heavy: 1.3, accel: 200, vmax: 16 },
+  bell:      { shape: 'ball', r: 0.33, density: 44, friction: 0.8, rest: 0.25, into: [], tough: 1e9, bell: true, accel: 200, vmax: 16 },
   wedge:     { shape: 'tri', hx: 0.7, hy: 0.4, density: 150, friction: 0.9, rest: 0.03, into: ['pebble', 'pebble', 'pebble'], tough: 20, accel: 140, vmax: 14 },
   king:      { shape: 'box', hx: 0.4, hy: 0.75, density: 50, friction: 0.8, rest: 0.02, accel: 80, vmax: 7 },
 };
 
-export const AMMO = ['rock', 'halfblock', 'keg', 'firepot', 'barrel', 'block', 'pebble', 'stub', 'plank', 'stave'];
+export const AMMO = ['rock', 'halfblock', 'keg', 'firepot', 'anvil', 'bell', 'barrel', 'block', 'pebble', 'stub', 'plank', 'stave'];
 export const BLAST_R = 4.6;
 export const FORT_D = 15.2; // distance from the gorge edge to the front wall of the king's house
 export const PIVOT_D = 5, PIVOT_H = 1.1, ARM_OFF = 0.5, CUP_W = 1.15; // trestle: distance from the gorge, hinge height, hinge offset from the arm's centre
@@ -426,10 +428,11 @@ export class Sim {
       if (dv > 2.5) this.events.push({ type: 'impact', x: o.x, y: o.y, power: dv, kind: o.kind, mass: o.mass, obj: o });
       if (o.shot && dv > 5 && Math.sign(o.x) !== o.from) { // a shot landing close shakes the king even through his walls
         o.shot = false;
-        const pw = (this.opts.power && this.opts.power[o.from]) || 1;
+        const pw = ((this.opts.power && this.opts.power[o.from]) || 1) * (o.k.heavy || 1), R = SMASH_R * (o.k.heavy ? 1.15 : 1);
+        if (o.k.bell) this.events.push({ type: 'bell', x: o.x, y: o.y, side: -o.from });
         for (const q of this.objects) { // the blow smashes what it lands on and cracks what stands next to it
           if (q === o || q.gone || q.pinned || !q.k.tough || q.kind === 'boulder') continue;
-          const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy), f = 1 - d / SMASH_R;
+          const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy), f = 1 - d / R;
           if (f <= 0) continue;
           q.dmg += q.k.tough * f * 2.4 * pw;
           const kick = f * 5 * (40 / (40 + q.mass));
