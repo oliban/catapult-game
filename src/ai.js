@@ -46,12 +46,12 @@ export class Gunner {
           if (weight || sim.loaded(s).length || sp.arm.angle * -s < 0.25 || Math.abs(sp.arm.body.angvel()) > 0.3) { this.go('check', 0.25); break; }
           this.go('load', 0.15); break;
         }
-        if (weight) { this.grab(weight); this.way = [[weight.x, 2.6], [this.at(11 + Math.random() * 2), 2.6], [this.at(11 + Math.random() * 2), 0.9, 0.8]]; this.go2('carry', 'check', 1.2); break; }
+        if (weight) { this.grab(weight); this.way = [[weight.x, 2.6], [this.at(12 + Math.random() * 1.2), 2.6], [this.at(12 + Math.random() * 1.2), 0.9, 0.8]]; this.go2('carry', 'check', 1.2); break; }
         if (!sp) { this.go('check', 2); break; }
         if (this.fails >= 2) { // something is in the way: carry junk off the catapult
           this.fails = 0;
           const junk = sim.objects.find((o) => this.mine(o) && !o.pinned && o.kind !== 'king' && Math.abs(o.x - sp.arm.x) < 2.7 && o.y < 3 && !sim.loaded(s).includes(o));
-          if (junk && this.grab(junk)) { this.way = [[junk.x, 3], [this.at(10.5 + Math.random() * 2.5), 3], [this.at(10.5 + Math.random() * 2.5), 1, 0.8]]; this.go2('carry', 'check', 0.8); break; }
+          if (junk && this.grab(junk)) { this.way = [[junk.x, 3], [this.at(12 + Math.random() * 1.2), 3], [this.at(12 + Math.random() * 1.2), 1, 0.8]]; this.go2('carry', 'check', 0.8); break; }
         }
         const ammo = sim.loaded(s);
         if (!ammo.length) { this.go('load', think * 0.5); break; }

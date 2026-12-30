@@ -65,7 +65,7 @@ function start(cfg) {
   ui();
 }
 function attract() {
-  const skies = Object.keys(SKIES), forts = ['hut', 'keep', 'tower', 'bunker'];
+  const skies = ['sunset', 'dusk', 'night', 'dawn', 'day'], forts = ['hut', 'keep', 'tower', 'bunker'];
   start({ mode: 'attract', gap: 12 + Math.floor(rnd(6)), sky: skies[Math.floor(rnd(skies.length))], fort: forts[Math.floor(rnd(4))], mine: forts[Math.floor(rnd(4))], ai: 'medium', aiDelay: 3, kegs: 2 });
 }
 function finish() {
