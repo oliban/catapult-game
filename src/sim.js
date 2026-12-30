@@ -45,8 +45,8 @@ export const PIVOT_D = 5, PIVOT_H = 1.1, ARM_OFF = 0.5, CUP_W = 1.15; // trestle
 export async function initPhysics() { await RAPIER.init(); }
 
 export class Sim {
-  constructor({ gap = 30, gravity = 15, empty = false, forts = {}, kegs = 0, kingHp = {} } = {}) {
-    this.gap = gap; this.opts = { forts, kegs, kingHp };
+  constructor({ gap = 30, gravity = 15, empty = false, forts = {}, kegs = 0, kingHp = {}, power = null } = {}) {
+    this.gap = gap; this.opts = { forts, kegs, kingHp, power };
     this.hands = {}; // side -> {obj, lx, ly, tx, ty, spin, side}: one hand per town
     this.lever = {}; // side -> {wedge, arm}: the town's main catapult
     this.world = new RAPIER.World({ x: 0, y: -gravity });
@@ -421,11 +421,12 @@ export class Sim {
       if (dv > 2.5) this.events.push({ type: 'impact', x: o.x, y: o.y, power: dv, kind: o.kind, mass: o.mass, obj: o });
       if (o.shot && dv > 5 && Math.sign(o.x) !== o.from) { // a shot landing close shakes the king even through his walls
         o.shot = false;
+        const pw = (this.opts.power && this.opts.power[o.from]) || 1;
         for (const q of this.objects) { // the blow smashes what it lands on and cracks what stands next to it
           if (q === o || q.gone || q.pinned || !q.k.tough || q.kind === 'boulder') continue;
           const dx = q.x - o.x, dy = q.y - o.y, d = Math.hypot(dx, dy), f = 1 - d / SMASH_R;
           if (f <= 0) continue;
-          q.dmg += q.k.tough * f * 2.4;
+          q.dmg += q.k.tough * f * 2.4 * pw;
           const kick = f * 5 * (40 / (40 + q.mass));
           q.body.applyImpulse({ x: ((dx / (d || 1)) * 0.7 + Math.sign(v.x || -o.from) * 0.5) * kick * q.mass, y: (dy / (d || 1) + 0.5) * kick * q.mass }, true);
         }
@@ -433,7 +434,7 @@ export class Sim {
         const k = this.kings[-o.from];
         if (k && !k.dead && !k.gone) {
           const f = Math.min(1, 1.25 * (1 - Math.hypot(k.x - o.x, k.y - o.y) / SHOCK_R));
-          if (f > 0.08) { this._hurt(k, f * Math.min(48, 30 + (0.5 * o.mass * dv * dv) / 1000 * 6) * (o.weak ? 0.4 : 1)); k.body.applyImpulse({ x: -o.from * f * 2.2 * k.mass, y: f * 3.6 * k.mass }, true); k.body.applyTorqueImpulse(o.from * f * 0.5 * k.mass, true); } // and knocks him off his feet
+          if (f > 0.08) { this._hurt(k, f * Math.min(48, 30 + (0.5 * o.mass * dv * dv) / 1000 * 6) * (o.weak ? 0.4 : 1) * pw); k.body.applyImpulse({ x: -o.from * f * 2.2 * k.mass, y: f * 3.6 * k.mass }, true); k.body.applyTorqueImpulse(o.from * f * 0.5 * k.mass, true); } // and knocks him off his feet
         }
       }
       if (!o.flying) o.shot = false;

@@ -40,6 +40,10 @@
   #ammo button u { text-decoration: none; float: right; margin-left: 8px; font-weight: bold; }
   #ammo button.on { background: linear-gradient(#ffd75e, #e9a21c); box-shadow: 0 0 14px rgba(255, 200, 80, .8); transform: translateY(-3px); }
   #ammo button:disabled { opacity: .45; cursor: not-allowed; }
+  #armoury { display: flex; gap: 10px; align-items: stretch; justify-content: center; margin: 4px 0 12px; }
+  #armoury .gold { align-self: center; font-family: var(--title); font-size: 20px; color: #5a2f0c; margin-right: 6px; } #armoury .gold b { color: #a86a00; }
+  #armoury button { text-align: left; padding: 7px 12px; font-size: 14px; line-height: 1.25; } #armoury button i { display: block; font-size: 12px; opacity: .85; } #armoury button u { display: block; text-decoration: none; font-weight: bold; font-size: 12.5px; color: #7a4a00; }
+  #armoury button:disabled { opacity: .55; cursor: not-allowed; }
   #hint { position: fixed; bottom: 60px; left: 50%; transform: translate(-50%, 30px); max-width: min(720px, 70vw); text-align: center; font-size: 16px; line-height: 1.4; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px 20px; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
   #hint.on { opacity: 1; transform: translate(-50%, 0); }
   #hint b { color: var(--gold); }
@@ -115,7 +119,7 @@
   </div>
   <div class="foot">Drag with the mouse · scroll to zoom · <kbd>M</kbd> mutes everything · <kbd>N</kbd> music only &nbsp; <button data-a="tune" class="mtune" style="font-size:12px;padding:2px 8px">Music: on</button></div>
 </div>
-<div id="levels" class="screen hide"><div class="sheet"><h2>Campaign <small id="total"></small></h2><div id="levelgrid"></div><div class="row"><button data-a="back">Back</button></div></div></div>
+<div id="levels" class="screen hide"><div class="sheet"><h2>Campaign <small id="total"></small></h2><div id="levelgrid"></div><div id="armoury"></div><div class="row"><button data-a="back">Back</button></div></div></div>
 <div id="skirmish" class="screen hide"><div class="sheet"><h2>Skirmish</h2>
   <table class="pick">
   <tr><td>Rival</td><td><button data-sk="ai:easy">Squire</button><button data-sk="ai:medium" class="on">Knight</button><button data-sk="ai:hard">Warlord</button></td></tr>

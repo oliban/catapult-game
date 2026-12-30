@@ -25,6 +25,8 @@ let aim = null, aimGhost = null, aimAge = 0;
 let stats = { t: 0, shots: 0, hits: 0 }, supplyT = {}, introT = 0, endT = 0, winner = 0, tut = -1, tutT = 0, attractT = 0;
 let save = { stars: {} };
 try { save = JSON.parse(localStorage.getItem('gorgekings.save')) || save; } catch { /* first run */ }
+save.gold = save.gold || 0; save.up = save.up || { hp: 0, ammo: 0, power: 0 };
+const UPS = { hp: ['Royal armour', '+25 health for your king'], ammo: ['Powder store', '+1 of each special shot at the start'], power: ['Heavy shot', 'Your shots hit 15% harder'] }, UP_COST = [40, 80, 140];
 const persist = () => { try { localStorage.setItem('gorgekings.save', JSON.stringify(save)); } catch { /* private mode */ } };
 
 function resize() {
@@ -45,7 +47,7 @@ function start(cfg) {
   if (aimGhost) aimGhost.cancel();
   aimGhost = null; aim = null;
   G = cfg; gap = cfg.gap; P = SKIES[cfg.sky] || SKIES.day;
-  sim = new Sim({ gap, forts: { '-1': cfg.mine || 'hut', 1: cfg.fort || 'hut' }, kegs: cfg.kegs || 0, kingHp: { 1: cfg.hp || 100, '-1': cfg.mode === 'campaign' ? 160 : 100 } });
+  sim = new Sim({ gap, forts: { '-1': cfg.mine || 'hut', 1: cfg.fort || 'hut' }, kegs: cfg.kegs || 0, kingHp: { 1: cfg.hp || 100, '-1': cfg.mode === 'campaign' ? 160 + 25 * save.up.hp : 100 }, power: cfg.mode === 'campaign' ? { '-1': 1 + 0.15 * save.up.power } : null });
   gunners = [];
   if (cfg.mode !== 'sandbox' && cfg.mode !== 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
@@ -54,7 +56,7 @@ function start(cfg) {
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   spawnFolk();
   ammo = {}; ammoT = 22; balloon = null; balloonT = 16; balloonN = Math.floor(rnd(3));
-  if (cfg.mode !== 'attract' && cfg.mode !== 'sandbox') for (const s of cfg.mode === 'versus' ? [-1, 1] : [-1]) ammo[s] = { sel: 'stone', n: { triple: 3, keg: 2, fire: 2 } };
+  if (cfg.mode !== 'attract' && cfg.mode !== 'sandbox') for (const s of cfg.mode === 'versus' ? [-1, 1] : [-1]) { const x = cfg.mode === 'campaign' ? save.up.ammo : 0; ammo[s] = { sel: 'stone', n: { triple: 3 + x, keg: 2 + x, fire: 2 + x } }; }
   blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
   tut = cfg.tutorial ? 0 : -1; tutT = 0; ME = -1; turnT = TURN;
   fit();
@@ -76,7 +78,8 @@ function finish() {
   const two = G.mode === 'versus', won = two || winner === ME, me = sim.kings[two ? winner : ME];
   let stars = 0;
   if (won) { stars = 1 + (me.hp >= 60 ? 1 : 0) + (stats.t <= (G.par || 180) ? 1 : 0); }
-  if (won && G.mode === 'campaign') { save.stars[G.id] = Math.max(save.stars[G.id] || 0, stars); persist(); }
+  let gold = 0;
+  if (won && G.mode === 'campaign') { gold = 15 + stars * 10 + (save.stars[G.id] ? 0 : 25); save.gold += gold; save.stars[G.id] = Math.max(save.stars[G.id] || 0, stars); persist(); }
   const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const next = G.mode === 'campaign' && won && LEVELS.find((l) => l.id === G.id + 1);
   $('result').innerHTML = `<div class="sheet ${won ? 'won' : 'lost'}">
@@ -84,7 +87,7 @@ function finish() {
     <div class="stars">${two ? '<span class="on">♚</span>' : won ? [0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${0.4 + i * 0.35}s">★</span>`).join('') : '<span class="skull">♚</span>'}</div>
     <p>${two ? 'Long live the king. The other one, that is.' : won ? (G.mode === 'campaign' && !next ? 'The gorge is yours. Every rival king has fallen.' : 'The red king is no more.') : 'The red banner flies over the gorge. Try a different angle.'}</p>
     <table><tr><td>Time</td><td>${mm(stats.t)}${won && G.par ? ` <small>(par ${mm(G.par)})</small>` : ''}</td></tr>
-    <tr><td>Shots fired</td><td>${stats.shots}</td></tr><tr><td>Hits on the king</td><td>${stats.hits}</td></tr>
+    ${gold ? `<tr><td>Gold won</td><td><b style="color:#a86a00">+${gold}</b> <small>(spend it in the armoury)</small></td></tr>` : ''}<tr><td>Shots fired</td><td>${stats.shots}</td></tr><tr><td>Hits on the king</td><td>${stats.hits}</td></tr>
     <tr><td>${two ? 'Winning king' : 'Your king'}</td><td>${Math.ceil(me.hp)} / ${me.maxHp}</td></tr></table>
     <div class="row">${next ? '<button class="big" data-a="next">Next level</button>' : ''}<button data-a="retry">${won ? 'Play again' : 'Try again'}</button><button data-a="menu">Menu</button></div></div>`;
   sfx(won ? 'win' : 'lose'); if (won) { sfx('cheer'); for (let i = 0; i < stars; i++) setTimeout(() => sfx('star', { rate: 1 + i * 0.18 }), 500 + i * 350); }
@@ -118,6 +121,7 @@ function buildMenus() {
     return `<button class="lv ${open ? '' : 'locked'} sky-${l.sky}" data-level="${l.id}" ${open ? '' : 'disabled'}><b>${l.id}</b><span>${l.name}</span><i>${open ? l.blurb : 'Win the level before to unlock'}</i><u>${'★'.repeat(st)}<s>${'★'.repeat(3 - st)}</s></u></button>`;
   }).join('');
   $('total').textContent = `${total} / ${LEVELS.length * 3} stars`;
+  $('armoury').innerHTML = `<span class="gold">Armoury &middot; <b>${save.gold}</b> gold</span>` + Object.keys(UPS).map((k) => { const t = save.up[k], c = UP_COST[t]; return `<button data-up="${k}" ${t >= 3 || save.gold < c ? 'disabled' : ''} title="${UPS[k][1]}"><b>${UPS[k][0]}</b> ${'\u25cf'.repeat(t)}${'\u25cb'.repeat(3 - t)}<i>${UPS[k][1]}</i><u>${t >= 3 ? 'max' : c + ' gold'}</u></button>`; }).join('');
 }
 const SK = { ai: 'medium', sky: 'any', fort: 'any', mine: 'hut', gap: 'any', kegs: '1' };
 let hintTimer = 0;
@@ -1190,3 +1194,9 @@ if (q.get('sky')) P = SKIES[q.get('sky')];
 window.__game = { perf, get aim() { return aim; }, popBalloon, get balloon() { return balloon; }, set balloonT(v) { balloonT = v; }, get dbg() { return { shot: shot && { kind: shot.kind, from: shot.from, flying: shot.flying, x: shot.x }, shotAt, dt: now - shotT, mode: mouse.mode, vz: view.z, fz: fitZ(), cz: cam.z }; }, get sim() { return sim; }, get G() { return G; }, get phase() { return phase; }, get stats() { return stats; }, cam, view, start, LEVELS, skip() { introT = 0; }, fx, toScreen };
 requestAnimationFrame(tick);
 document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-ammo]'); if (b) pickAmmo(b.dataset.ammo); });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest && e.target.closest('[data-up]'); if (!b) return;
+  const k = b.dataset.up, t = save.up[k], c = UP_COST[t];
+  if (t >= 3 || save.gold < c) return;
+  save.gold -= c; save.up[k] = t + 1; persist(); sfx('star'); buildMenus();
+});
