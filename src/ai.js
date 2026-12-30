@@ -73,7 +73,7 @@ export class Gunner {
         const h = this.hand();
         if (!h) { this.go('check', 0.5); break; }
         if (this.gh) {
-          if (!this.gh.step(260)) break;
+          if (!this.gh.step(150)) break;
           const r = this.gh.result; this.gh = null;
           const tol = 0.6 + this.skill.sigma * 0.35, max = this.skill.sigma < 2 ? 8 : this.skill.sigma < 5 ? 4 : 2;
           if ((r && Math.abs(r.x - this.tx) < tol) || ++this.tries > max) { this.drop(); this.shots++; this.fails = 0; this.idle = 0; this.lastAim = r ? { x: r.x, y: r.y, t: sim.time } : null; this.go('check', 2.6 + think); break; }
@@ -93,7 +93,7 @@ export class Gunner {
           this.cands = []; this.h = 4; this.dx = 0.3; this.sx = sp.strike.x;
         }
         if (!this.gh) this.gh = sim.ghost(s, { x: this.sx + s * this.dx, y: this.h }, this.weight);
-        if (this.gh.step(260)) {
+        if (this.gh.step(150)) {
           const r = this.gh.result; this.gh = null;
           if (r) this.cands.push({ h: this.h, x: r.x, y: r.y, sx: this.sx + s * this.dx });
           this.h += 1;

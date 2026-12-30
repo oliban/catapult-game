@@ -5,7 +5,11 @@ export const LEVELS = [
   { id: 3, name: 'Powder and Smoke', blurb: 'Powder kegs arrive. Handle with care.', gap: 15, sky: 'sunset', fort: 'keep', mine: 'hut', ai: 'medium', aiDelay: 8, kegs: 1, par: 180 },
   { id: 4, name: 'The High Seat', blurb: 'Their king watches from a tower. Topple it.', gap: 17, sky: 'dusk', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 6, kegs: 1, par: 200 },
   { id: 5, name: 'Night Raid', blurb: 'A sharp-eyed gunner strikes by moonlight.', gap: 16, sky: 'night', fort: 'keep', mine: 'keep', ai: 'hard', aiDelay: 5, kegs: 2, par: 200 },
-  { id: 6, name: 'The Iron King', blurb: 'A bunker, a storm, and a king who will not fall.', gap: 20, sky: 'storm', fort: 'bunker', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 2, hp: 130, par: 260 },
+  { id: 6, name: 'Frostbite', blurb: 'Snow on the battlements, a king on a tower, kegs on both sides.', gap: 16, sky: 'snow', fort: 'tower', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 2, par: 200 },
+  { id: 7, name: 'Blind Faith', blurb: 'Morning fog hides most of your aim line. Trust your hands.', gap: 13, sky: 'fog', fort: 'keep', mine: 'hut', ai: 'medium', aiDelay: 6, kegs: 1, par: 220, noArc: true },
+  { id: 8, name: 'Powder Alley', blurb: 'Kegs arrive by the cartload. So do theirs.', gap: 15, sky: 'sunset', fort: 'bunker', mine: 'keep', ai: 'medium', aiDelay: 5, kegs: 2, kegEvery: 11, par: 220 },
+  { id: 9, name: "Giant's Gap", blurb: 'The widest gorge in the realm. Every shot is a long one.', gap: 21, sky: 'day', fort: 'keep', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 1, par: 240 },
+  { id: 10, name: 'The Iron King', blurb: 'A bunker, a storm, and a king who will not fall.', gap: 18, sky: 'storm', fort: 'bunker', mine: 'keep', ai: 'hard', aiDelay: 4, kegs: 2, hp: 130, par: 280 },
 ];
 
 // sigma: aiming error in metres. think: pause between actions in seconds.
@@ -22,5 +26,7 @@ export const SKIES = {
   sunset: { sky: ['#3b3f78', '#c9627a', '#ff9d52', '#ffcf72'], sun: [0.78, 0.6, '255,190,110', 1.5], amb: '#ffd0b0', hills: ['#a0688a', '#7a4e74', '#4c3b57'], cloud: 'rgba(255,170,140,.75)', stars: 0.25 },
   dusk:   { sky: ['#1d2452', '#5a4a86', '#c96f7c', '#f0a071'], sun: [0.15, 0.74, '255,170,120', 1.2], amb: '#c9bfe6', hills: ['#6d5f93', '#4d4673', '#353252'], cloud: 'rgba(200,160,190,.6)', stars: 0.6 },
   night:  { sky: ['#050a1e', '#0e1c44', '#1d3566', '#33507a'], moon: [0.72, 0.2], amb: '#93a5dc', hills: ['#253a63', '#1b2b4c', '#131f38'], cloud: 'rgba(120,140,190,.35)', stars: 1, lights: true, fireflies: true },
+  snow:   { sky: ['#8fa9c9', '#cfdcea', '#eef3f8', '#ffffff'], sun: [0.3, 0.3, '255,255,255', 0.9], amb: '#e6eefa', hills: ['#dfe7f0', '#c3d0de', '#a9bacb'], cloud: 'rgba(255,255,255,.85)', stars: 0, snow: true },
+  fog:    { sky: ['#9fb2bf', '#c9d3d6', '#e4e2d6', '#efe6cf'], sun: [0.55, 0.35, '255,244,220', 1.1], amb: '#eef0ea', hills: ['#c5cfd2', '#aebabc', '#98a6a6'], cloud: 'rgba(255,255,255,.6)', stars: 0, fog: true },
   storm:  { sky: ['#1a1f29', '#343c49', '#566270', '#6e7780'], amb: '#8d97a8', hills: ['#4b5663', '#3a444f', '#2b333c'], cloud: 'rgba(70,78,92,.85)', stars: 0, rain: true, lights: true },
 };

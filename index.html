@@ -34,7 +34,7 @@
   #tools button { font-size: 13px; padding: 5px 11px; opacity: .9; }
   #sandbox { position: fixed; top: 14px; left: 14px; display: flex; flex-direction: column; gap: 5px; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px; font-size: 13px; }
   #sandbox button { padding: 4px 10px; }
-  #hint { position: fixed; bottom: 18px; left: 50%; transform: translate(-50%, 30px); max-width: min(720px, 70vw); text-align: center; font-size: 16px; line-height: 1.4; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px 20px; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
+  #hint { position: fixed; bottom: 60px; left: 50%; transform: translate(-50%, 30px); max-width: min(720px, 70vw); text-align: center; font-size: 16px; line-height: 1.4; background: var(--wood); border: 2px solid var(--edge); border-radius: 10px; padding: 10px 20px; opacity: 0; transition: opacity .4s, transform .4s; pointer-events: none; }
   #hint.on { opacity: 1; transform: translate(-50%, 0); }
   #hint b { color: var(--gold); }
   #banner { position: fixed; top: 27%; left: 50%; transform: translate(-50%, -50%) scale(.6); font-family: var(--title); font-size: clamp(34px, 6vw, 76px); color: #fff3cf; text-align: center; text-shadow: 0 3px 0 #5e3d1c, 0 0 28px rgba(255, 190, 70, .65), 0 8px 24px rgba(0,0,0,.7); opacity: 0; pointer-events: none; white-space: nowrap; transition: opacity .5s, transform .5s cubic-bezier(.2, 1.6, .4, 1); }
@@ -50,7 +50,7 @@
   .col { display: flex; flex-direction: column; gap: 11px; min-width: 260px; }
   .col button { font-size: 18px; padding: 10px 20px; }
   .foot { position: absolute; bottom: 14px; font-size: 12px; opacity: .8; }
-  .sheet { background: linear-gradient(#f6ebcf, #e2cf9f); color: var(--ink); border: 3px solid #6b4a22; border-radius: 14px; padding: 22px 34px; box-shadow: 0 0 0 5px rgba(0,0,0,.25), 0 20px 60px rgba(0,0,0,.7); max-width: min(880px, 92vw); text-align: center; animation: drop .5s cubic-bezier(.2, 1.4, .4, 1); }
+  .sheet { background: linear-gradient(#f6ebcf, #e2cf9f); color: var(--ink); border: 3px solid #6b4a22; border-radius: 14px; padding: 22px 34px; box-shadow: 0 0 0 5px rgba(0,0,0,.25), 0 20px 60px rgba(0,0,0,.7); max-width: min(1120px, 94vw); text-align: center; animation: drop .5s cubic-bezier(.2, 1.4, .4, 1); }
   @keyframes drop { from { transform: translateY(-40px) scale(.9); opacity: 0; } }
   .sheet h1, .sheet h2 { font-family: var(--title); margin: 0 0 8px; color: #5a2f0c; } .sheet h1 { font-size: 46px; }
   .sheet.lost h1 { color: #7c1d16; }
@@ -70,6 +70,10 @@
   .sky-day { background: linear-gradient(#4d8fcf, #a9cfe3 70%, #6f9c50 70%); } .sky-dawn { background: linear-gradient(#5b79b8, #f0b79c 70%, #6f8a55 70%); }
   .sky-sunset { background: linear-gradient(#3b3f78, #e8774f 70%, #5f6a45 70%); } .sky-dusk { background: linear-gradient(#1d2452, #a45f86 70%, #474f47 70%); }
   .sky-night { background: linear-gradient(#050a1e, #223a6e 70%, #24372f 70%); } .sky-storm { background: linear-gradient(#1a1f29, #5b6672 70%, #39453c 70%); }
+  .pick { margin: 6px auto 16px; border-collapse: separate; border-spacing: 0 7px; } .pick td { text-align: left !important; font-weight: normal !important; } .pick td:first-child { font-family: var(--title); padding-right: 16px; white-space: nowrap; }
+  .pick button { margin-right: 6px; padding: 5px 12px; font-size: 14px; opacity: .75; } .pick button.on { background: linear-gradient(#ffdc6b, #e0a11e); opacity: 1; box-shadow: 0 2px 0 #5e3d1c, 0 0 0 2px #7a4a12; }
+  #levelgrid { grid-template-columns: repeat(5, 1fr) !important; } .lv { min-height: 104px; padding-left: 46px !important; } .lv u { left: 46px !important; }
+  .sky-snow { background: linear-gradient(#8fa9c9, #eef3f8 70%, #f6f9fd 70%); } .sky-fog { background: linear-gradient(#9fb2bf, #e4e2d6 70%, #8c9a80 70%); }
   .how { text-align: left; font-size: 16px; line-height: 1.55; max-width: 620px; } .how li { margin-bottom: 5px; } .how b { color: #7a3a08; }
 </style>
 </head>
@@ -77,7 +81,7 @@
 <canvas id="c"></canvas>
 
 <div id="hud" class="hide">
-  <div class="card blue"><div class="crest">♚</div><div><div class="nm"><span>Your King</span><span id="hpLn">100</span></div><div class="bar"><i id="hpL"></i></div></div></div>
+  <div class="card blue"><div class="crest">♚</div><div><div class="nm"><span id="you">Your King</span><span id="hpLn">100</span></div><div class="bar"><i id="hpL"></i></div></div></div>
   <div id="mid"><div id="lvl"></div><div id="clock">0:00</div></div>
   <div class="card red"><div class="crest">♚</div><div><div class="nm"><span id="foe">Red King</span><span id="hpRn">100</span></div><div class="bar"><i id="hpR"></i></div></div></div>
 </div>
@@ -98,14 +102,23 @@
   <div class="col">
     <button class="big" data-a="campaign">Campaign</button>
     <button data-a="skirmish">Skirmish</button>
+    <button data-a="versus">Two players</button>
     <button data-a="sandbox">Sandbox</button>
     <button data-a="howto">How to play</button>
   </div>
   <div class="foot">Drag with the mouse · scroll to zoom · <kbd>M</kbd> mutes everything · <kbd>N</kbd> music only &nbsp; <button data-a="tune" class="mtune" style="font-size:12px;padding:2px 8px">Music: on</button></div>
 </div>
 <div id="levels" class="screen hide"><div class="sheet"><h2>Campaign <small id="total"></small></h2><div id="levelgrid"></div><div class="row"><button data-a="back">Back</button></div></div></div>
-<div id="skirmish" class="screen hide"><div class="sheet"><h2>Skirmish</h2><p>A random gorge at a random hour. Choose your rival.</p>
-  <div class="row"><button class="big" data-skill="easy">Squire</button><button class="big" data-skill="medium">Knight</button><button class="big" data-skill="hard">Warlord</button></div><p></p><div class="row"><button data-a="back">Back</button></div></div></div>
+<div id="skirmish" class="screen hide"><div class="sheet"><h2>Skirmish</h2>
+  <table class="pick">
+  <tr><td>Rival</td><td><button data-sk="ai:easy">Squire</button><button data-sk="ai:medium" class="on">Knight</button><button data-sk="ai:hard">Warlord</button></td></tr>
+  <tr><td>Their fort</td><td><button data-sk="fort:any" class="on">Surprise</button><button data-sk="fort:hut">Hut</button><button data-sk="fort:keep">Keep</button><button data-sk="fort:tower">Tower</button><button data-sk="fort:bunker">Bunker</button></td></tr>
+  <tr><td>Your fort</td><td><button data-sk="mine:hut" class="on">Hut</button><button data-sk="mine:keep">Keep</button><button data-sk="mine:bunker">Bunker</button></td></tr>
+  <tr><td>Gorge</td><td><button data-sk="gap:any" class="on">Surprise</button><button data-sk="gap:12">Narrow</button><button data-sk="gap:15">Wide</button><button data-sk="gap:18">Vast</button></td></tr>
+  <tr><td>Hour</td><td><button data-sk="sky:any" class="on">Surprise</button><button data-sk="sky:day">Noon</button><button data-sk="sky:sunset">Sunset</button><button data-sk="sky:night">Night</button><button data-sk="sky:snow">Snow</button><button data-sk="sky:storm">Storm</button></td></tr>
+  <tr><td>Powder kegs</td><td><button data-sk="kegs:0">None</button><button data-sk="kegs:1" class="on">One</button><button data-sk="kegs:2">Two</button></td></tr>
+  </table>
+  <div class="row"><button class="big" data-a="fight">To battle!</button><button data-a="back">Back</button></div></div></div>
 <div id="howto" class="screen hide"><div class="sheet"><h2>How to play</h2><ul class="how">
   <li>Your town is on the <b>left</b>. Everything loose in it can be dragged with the mouse.</li>
   <li><b>Load:</b> drag a rock (or a powder keg) onto the long, low end of the catapult arm.</li>

@@ -11,7 +11,8 @@ const TEAM = { '-1': { main: '#2f5fb3', dark: '#1d3d78', name: 'blue' }, 1: { ma
 const hash = (n) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const rnd = (a = 1, b = 0) => b + Math.random() * (a - b);
-const ME = -1; // the player's town is on the left
+let ME = -1; // the player's town is on the left; in a two-player game it is whoever's turn it is
+const TURN = 14; let turnT = TURN;
 
 let W = 0, H = 0, dpr = 1;
 let sim, gap = 16, G = { mode: 'attract' }, P = SKIES.day, phase = 'menu'; // phase: menu | intro | play | ending | result
@@ -45,19 +46,19 @@ function start(cfg) {
   G = cfg; gap = cfg.gap; P = SKIES[cfg.sky] || SKIES.day;
   sim = new Sim({ gap, forts: { '-1': cfg.mine || 'hut', 1: cfg.fort || 'hut' }, kegs: cfg.kegs || 0, kingHp: { 1: cfg.hp || 100 } });
   gunners = [];
-  if (cfg.mode !== 'sandbox') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
+  if (cfg.mode !== 'sandbox' && cfg.mode !== 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
   particles = []; trail = []; texts = []; fires = []; scorch = []; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
-  tut = cfg.tutorial ? 0 : -1; tutT = 0;
+  tut = cfg.tutorial ? 0 : -1; tutT = 0; ME = -1; turnT = TURN;
   fit();
   if (cfg.mode === 'attract') { phase = 'menu'; attractT = 0; }
   else if (cfg.mode === 'sandbox') { phase = 'play'; hint('Sandbox: build anything, on either side. No one shoots back.', 6); }
   else {
     phase = 'intro'; introT = 3.4;
     cam.x = gap / 2 + 15; cam.z = fitZ() * 2.2; cam.y = 4;
-    banner(`<small>${cfg.mode === 'campaign' ? 'Level ' + cfg.id : 'Skirmish'}</small>${cfg.name}<em>${cfg.blurb || ''}</em>`, 3200);
+    banner(`<small>${cfg.mode === 'campaign' ? 'Level ' + cfg.id : cfg.mode === 'versus' ? 'Two players' : 'Skirmish'}</small>${cfg.name}<em>${cfg.blurb || ''}</em>`, 3200);
   }
   ui();
 }
@@ -67,19 +68,19 @@ function attract() {
 }
 function finish() {
   phase = 'result';
-  const won = winner === ME, me = sim.kings[ME];
+  const two = G.mode === 'versus', won = two || winner === ME, me = sim.kings[two ? winner : ME];
   let stars = 0;
   if (won) { stars = 1 + (me.hp >= 60 ? 1 : 0) + (stats.t <= (G.par || 180) ? 1 : 0); }
   if (won && G.mode === 'campaign') { save.stars[G.id] = Math.max(save.stars[G.id] || 0, stars); persist(); }
   const mm = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const next = G.mode === 'campaign' && won && LEVELS.find((l) => l.id === G.id + 1);
   $('result').innerHTML = `<div class="sheet ${won ? 'won' : 'lost'}">
-    <h1>${won ? 'Victory!' : 'Your king has fallen'}</h1>
-    <div class="stars">${won ? [0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${0.4 + i * 0.35}s">★</span>`).join('') : '<span class="skull">♚</span>'}</div>
-    <p>${won ? (G.mode === 'campaign' && !next ? 'The gorge is yours. Every rival king has fallen.' : 'The red king is no more.') : 'The red banner flies over the gorge. Try a different angle.'}</p>
+    <h1>${two ? (winner < 0 ? 'Blue wins!' : 'Red wins!') : won ? 'Victory!' : 'Your king has fallen'}</h1>
+    <div class="stars">${two ? '<span class="on">♚</span>' : won ? [0, 1, 2].map((i) => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${0.4 + i * 0.35}s">★</span>`).join('') : '<span class="skull">♚</span>'}</div>
+    <p>${two ? 'Long live the king. The other one, that is.' : won ? (G.mode === 'campaign' && !next ? 'The gorge is yours. Every rival king has fallen.' : 'The red king is no more.') : 'The red banner flies over the gorge. Try a different angle.'}</p>
     <table><tr><td>Time</td><td>${mm(stats.t)}${won && G.par ? ` <small>(par ${mm(G.par)})</small>` : ''}</td></tr>
     <tr><td>Shots fired</td><td>${stats.shots}</td></tr><tr><td>Hits on the king</td><td>${stats.hits}</td></tr>
-    <tr><td>Your king</td><td>${Math.ceil(me.hp)} / ${me.maxHp}</td></tr></table>
+    <tr><td>${two ? 'Winning king' : 'Your king'}</td><td>${Math.ceil(me.hp)} / ${me.maxHp}</td></tr></table>
     <div class="row">${next ? '<button class="big" data-a="next">Next level</button>' : ''}<button data-a="retry">${won ? 'Play again' : 'Try again'}</button><button data-a="menu">Menu</button></div></div>`;
   sfx(won ? 'win' : 'lose'); if (won) { sfx('cheer'); for (let i = 0; i < stars; i++) setTimeout(() => sfx('star', { rate: 1 + i * 0.18 }), 500 + i * 350); }
   music('menu');
@@ -98,7 +99,8 @@ function ui() {
   $('sandbox').classList.toggle('hide', G.mode !== 'sandbox');
   if (!playing || phase === 'result') $('hint').classList.remove('on');
   $('lvl').textContent = G.mode === 'campaign' ? `${G.id}. ${G.name}` : G.name || '';
-  $('foe').textContent = G.ai ? `Red King · ${AI_LEVELS[G.ai].name}` : 'Red King';
+  $('foe').textContent = G.ai && G.mode !== 'versus' ? `Red King · ${AI_LEVELS[G.ai].name}` : 'Red King';
+  $('you').textContent = G.mode === 'versus' ? 'Blue King' : 'Your King';
   $('mute').innerHTML = (isMuted() ? 'Sound off' : 'Sound on') + ' <kbd>M</kbd>';
   $('tune').innerHTML = (isMusicOn() ? 'Music on' : 'Music off') + ' <kbd>N</kbd>';
   for (const el of document.querySelectorAll('.mtune')) el.textContent = isMusicOn() ? 'Music: on' : 'Music: off';
@@ -111,6 +113,7 @@ function buildMenus() {
   }).join('');
   $('total').textContent = `${total} / ${LEVELS.length * 3} stars`;
 }
+const SK = { ai: 'medium', sky: 'any', fort: 'any', mine: 'hut', gap: 'any', kegs: '1' };
 let hintTimer = 0;
 function hint(html, secs = 0) { const h = $('hint'); h.innerHTML = html; h.classList.add('on'); hintTimer = secs; }
 let bannerT = 0;
@@ -121,7 +124,12 @@ document.addEventListener('click', (e) => {
   initAudio(); sfx('click');
   const a = b.dataset.a;
   if (b.dataset.level) { const l = LEVELS.find((x) => x.id === +b.dataset.level); music('battle'); start({ ...l, mode: 'campaign' }); }
-  else if (b.dataset.skill) { const sk = b.dataset.skill, skies = ['day', 'dawn', 'sunset', 'dusk', 'night']; music('battle'); start({ mode: 'skirmish', name: `Skirmish vs ${AI_LEVELS[sk].name}`, blurb: 'One gorge, two kings.', gap: 12 + Math.floor(rnd(8)), sky: skies[Math.floor(rnd(5))], fort: ['hut', 'keep', 'tower'][Math.floor(rnd(3))], mine: 'hut', ai: sk, aiDelay: 6, kegs: 1, par: 180 }); }
+  else if (b.dataset.sk) { const [k, v] = b.dataset.sk.split(':'); SK[k] = v; for (const x of document.querySelectorAll(`[data-sk^="${k}:"]`)) x.classList.toggle('on', x === b); }
+  else if (a === 'fight' || a === 'versus') {
+    const two = a === 'versus', skies = Object.keys(SKIES).filter((k) => k !== 'fog'), any = (v, list) => (v === 'any' ? list[Math.floor(rnd(list.length))] : v);
+    music('battle');
+    start({ mode: two ? 'versus' : 'skirmish', name: two ? 'Blue against Red' : `Skirmish vs ${AI_LEVELS[SK.ai].name}`, blurb: two ? `Share the mouse: ${TURN} seconds a turn.` : 'One gorge, two kings.', gap: +any(SK.gap, [12, 15, 18]), sky: any(SK.sky, skies), fort: two ? 'keep' : any(SK.fort, ['hut', 'keep', 'tower', 'bunker']), mine: two ? 'keep' : SK.mine, ai: SK.ai, aiDelay: 6, kegs: +SK.kegs, par: 180 });
+  }
   else if (b.dataset.k) { const s = cam.x < 0 ? -1 : 1, [x0, x1] = sim.townRange(s); sim.spawn(b.dataset.k, clamp(cam.x + rnd(2, -2), x0 + 2, x1 - 2), 5 + rnd(2)); }
   else if (a === 'campaign') { buildMenus(); show('levels'); }
   else if (a === 'skirmish' || a === 'howto' || a === 'back') show(a === 'back' ? 'menu' : a);
@@ -211,7 +219,7 @@ function supply(dt) {
   if (G.kegs) {
     supplyT.keg -= dt;
     if (supplyT.keg <= 0) {
-      supplyT.keg = 30;
+      supplyT.keg = G.kegEvery || 30;
       for (const s of [-1, 1]) if (!sim.objects.some((o) => o.kind === 'keg' && Math.sign(o.x) === s)) { const o = sim.spawn('keg', s * (gap / 2 + 10.3 + rnd(1.2)), 0.9); fx('poof', o.x, o.y); }
     }
   }
@@ -235,7 +243,7 @@ function updateAim() {
   const h = hold();
   if (!h || h.obj.mass < 90 || h.obj.y < 1.6 || phase !== 'play') { if (aimGhost) aimGhost.cancel(); aimGhost = null; aim = null; return; }
   if (!aimGhost) aimGhost = sim.ghost(mouse.side || ME);
-  if (aimGhost.step(300)) { aim = aimGhost.result; aimGhost = null; }
+  if (aimGhost.step(220)) { aim = aimGhost.result; aimGhost = null; }
 }
 
 // ---------- scenery and objects (from the physics spike) ----------
@@ -673,6 +681,11 @@ function drawGorge() { // mist drifting in the gorge, vines over the edges, scor
     }
     ctx.lineCap = 'butt';
   }
+  if (P.snow) for (const s of [-1, 1]) { // snow on the ground
+    const e = s * g; ctx.fillStyle = '#f6f9fd'; ctx.beginPath(); ctx.moveTo(e, 0);
+    for (let d = 0; d <= TOWN_W + 4; d += 0.8) ctx.lineTo(e + s * d, 0.1 + hash(d * 3 + s) * 0.12);
+    ctx.lineTo(e + s * (TOWN_W + 4), -0.3); ctx.lineTo(e, -0.3); ctx.fill();
+  }
   for (const m of scorch) {
     const sg = ctx.createRadialGradient(m.x, 0, 0, m.x, 0, m.r); sg.addColorStop(0, 'rgba(15,10,8,.75)'); sg.addColorStop(1, 'rgba(15,10,8,0)');
     ctx.fillStyle = sg; ctx.save(); ctx.translate(m.x, 0); ctx.scale(1, 0.16); ctx.translate(-m.x, 0); ctx.fillRect(m.x - m.r, -m.r, m.r * 2, m.r * 2); ctx.restore();
@@ -743,23 +756,24 @@ function drawGuides() {
     if (h.side === ME) { if (h.obj.mass > 90) chevrons(sp.strike.x, sp.strike.y + 0.2); else if (AMMO.includes(h.obj.kind) && !sim.loaded(ME).length) ring(sp.seat.x, sp.seat.y + 0.1, 0.5); }
   } else if (!h && tut >= 0 && sp) {
     const want = tut === 0 || tut === 1 ? 'boulder' : tut === 2 && !sim.loaded(ME).length ? 'rock' : null;
-    const o = want && sim.objects.filter((q) => q.kind === want && q.x < -gap / 2).sort((p, q) => Math.abs(p.x - sp.arm.x) - Math.abs(q.x - sp.arm.x))[0];
+    const o = want && sim.objects.filter((q) => q.kind === want && q.x < -gap / 2 && !sim.loaded(ME).includes(q)).sort((p, q) => Math.abs(p.x - sp.arm.x) - Math.abs(q.x - sp.arm.x))[0];
     if (o) ring(o.x, o.y, (o.k.r || 0.3) + 0.3);
   }
   for (const g of gunners) { // where the enemy's shot is about to land
     const a = g.lastAim;
-    if (!a || g.side === ME || sim.time - a.t > 3.2 || a.x > -gap / 2) continue;
+    if (!a || g.side === ME || sim.time - a.t > 3.2 || a.x * g.side > -gap / 2) continue;
     const k = (sim.time - a.t) / 3.2, r = 1.5 - k * 0.9;
     ctx.strokeStyle = `rgba(255,70,50,${0.9 - k * 0.5})`; ctx.lineWidth = 0.1; ctx.setLineDash([0.3, 0.2]); ctx.lineDashOffset = now * 2;
     ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
     ctx.fillStyle = `rgba(255,70,50,${0.9 - k * 0.5})`; ctx.beginPath(); ctx.moveTo(a.x - 0.28, a.y + r + 0.9); ctx.lineTo(a.x + 0.28, a.y + r + 0.9); ctx.lineTo(a.x, a.y + r + 0.3); ctx.fill();
   }
   if (aim && h) { // where the shot will land
-    const p = aim.path, onTown = aim.x > gap / 2 && aim.y > -1;
-    for (let i = 0; i < p.length; i += 2) {
+    const p = aim.path, onTown = aim.x * -ME > gap / 2 && aim.y > -1, n = G.noArc ? Math.min(p.length, 16) : p.length;
+    for (let i = 0; i < n; i += 2) {
       const k = i / p.length;
       ctx.fillStyle = `rgba(255,255,255,${0.9 - k * 0.45})`; ctx.beginPath(); ctx.arc(p[i][0], p[i][1], 0.13 + 0.05 * Math.sin(now * 6 - i * 0.5), 0, 7); ctx.fill();
     }
+    if (G.noArc) return;
     const col = onTown ? '120,255,140' : '255,120,100';
     ctx.strokeStyle = `rgba(${col},.95)`; ctx.lineWidth = 0.12;
     ctx.beginPath(); ctx.arc(aim.x, aim.y, 0.7 + 0.1 * Math.sin(now * 8), 0, 7); ctx.moveTo(aim.x - 1.1, aim.y); ctx.lineTo(aim.x + 1.1, aim.y); ctx.moveTo(aim.x, aim.y - 1.1); ctx.lineTo(aim.x, aim.y + 1.1); ctx.stroke();
@@ -812,6 +826,15 @@ function drawOverlay() { // screen space: numbers, king health, weather, vignett
     ctx.lineWidth = px * 0.22; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(t.text, p.x, p.y); ctx.fillStyle = t.color; ctx.fillText(t.text, p.x, p.y);
   }
   ctx.globalAlpha = 1;
+  if (P.snow) {
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let i = 0; i < 150; i++) { const sp = 30 + hash(i + 3) * 45, x = ((hash(i) * W * 1.2 + Math.sin(now * 0.6 + i) * 30 - cam.x * cam.z * 0.1) % W + W) % W, y = (hash(i + 40) * H + now * sp) % H, r = 1 + hash(i + 9) * 2.2; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  }
+  if (P.fog) for (let i = 0; i < 7; i++) {
+    const y = H * (0.3 + hash(i) * 0.5), w = W * (0.5 + hash(i + 4) * 0.5), x = ((hash(i + 8) * W * 2 + now * (10 + hash(i) * 16)) % (W + w * 2)) - w;
+    const fg = ctx.createRadialGradient(x, y, 0, x, y, w); fg.addColorStop(0, 'rgba(238,240,236,.3)'); fg.addColorStop(1, 'rgba(238,240,236,0)');
+    ctx.fillStyle = fg; ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.3); ctx.translate(-x, -y); ctx.fillRect(x - w, y - w, w * 2, w * 2); ctx.restore();
+  }
   if (P.rain) {
     ctx.strokeStyle = 'rgba(200,215,235,.32)'; ctx.lineWidth = 1.1; ctx.beginPath();
     for (let i = 0; i < 170; i++) { const x = ((hash(i) * W * 1.4 - now * 260 * (0.8 + hash(i + 3) * 0.4)) % (W + 80) + W + 80) % (W + 80) - 40, y = ((hash(i + 40) * H + now * 1150 * (0.8 + hash(i + 5) * 0.4)) % H); ctx.moveTo(x, y); ctx.lineTo(x - 6, y + 24); }
@@ -861,7 +884,11 @@ function update(dt) {
   if (hintTimer > 0 && (hintTimer -= dt) <= 0) $('hint').classList.remove('on');
 
   if (phase === 'play' && G.mode !== 'sandbox') stats.t += dt * ts;
-  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint('Drag a rock onto the long end of the arm, then drop a boulder on the short end. <b>F</b> fits the view, scroll zooms.', 9); }
+  if (phase === 'play' && G.mode === 'versus' && (turnT -= dt) <= 0) { // pass the mouse
+    endDrag(); ME = -ME; turnT = TURN; hover = null;
+    banner(`<span style="color:${ME < 0 ? '#9cc0ff' : '#ff9d94'}">${ME < 0 ? 'Blue' : 'Red'}'s turn</span>`, 900); sfx('horn', { power: 0.3, rate: ME < 0 ? 1 : 1.2 });
+  }
+  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Load a rock in the cradle, then drop a boulder on the short end of the arm. <b>F</b> fits the view, scroll zooms.', 9); }
   if (phase === 'ending' && (endT -= dt) <= 0) finish();
   if (G.mode === 'attract' && (winner ? (attractT -= dt) <= 0 : (attractT += dt) > 150)) attract();
   if (P.rain) { bolt = Math.max(0, bolt - dt * 3); if (Math.random() < dt * 0.12) { bolt = 1; setTimeout(() => sfx('boom', { power: 0.35, rate: 0.6 }), 400 + Math.random() * 900); } }
@@ -895,7 +922,7 @@ function update(dt) {
 
   if (G.mode !== 'attract' && frame % 6 === 0) {
     for (const [s, id] of [[-1, 'hpL'], [1, 'hpR']]) { const kk = sim.kings[s], f = kk ? kk.hp / kk.maxHp : 0; const el = $(id); el.style.width = f * 100 + '%'; el.className = f > 0.5 ? '' : f > 0.25 ? 'mid' : 'low'; $(id + 'n').textContent = Math.ceil(kk ? kk.hp : 0); }
-    $('clock').textContent = `${Math.floor(stats.t / 60)}:${String(Math.floor(stats.t % 60)).padStart(2, '0')}`;
+    $('clock').textContent = G.mode === 'versus' ? `${ME < 0 ? '◀ Blue' : 'Red ▶'} · ${Math.max(0, Math.ceil(turnT))}` : `${Math.floor(stats.t / 60)}:${String(Math.floor(stats.t % 60)).padStart(2, '0')}`;
   }
 }
 function render() {
