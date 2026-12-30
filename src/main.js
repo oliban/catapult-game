@@ -48,6 +48,7 @@ function start(cfg) {
   gunners = [];
   if (cfg.mode !== 'sandbox' && cfg.mode !== 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
+  else if (cfg.mode !== 'sandbox') { gunners.push(new Gunner(sim, -1, AI_LEVELS.hard, 0.5, true)); if (cfg.mode === 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS.hard, 0.5, true)); } // squires reload for human players
   particles = []; trail = []; texts = []; fires = []; scorch = []; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   spawnFolk();
@@ -229,7 +230,7 @@ function supply(dt) {
 const TUT = [
   ['Your catapult is loaded. Pick up a <b>boulder</b>, lift it high above the <b>short end</b> of the arm (nearest the gorge).', () => aim && hold()],
   ['The dotted arc shows where the shot lands. <b>Higher drop, longer shot.</b> Let go!', () => stats.shots > 0],
-  ['Now reload: lift the boulder off the arm, then drag a <b>rock</b> onto the long end.', () => sim.loaded(ME).length > 0 && tutT > 2],
+  ['Lift the boulder off the arm. Your <b>squire reloads</b> the cradle with a rock as soon as the arm swings back.', () => sim.loaded(ME).length > 0 && tutT > 2],
   ['Smash the hut and hit the red king. Need more range? Drop the boulder a little <b>closer to the pivot</b>.', () => tutT > 9],
 ];
 function tutorial(dt) {
@@ -805,13 +806,13 @@ function drawGuides() {
     ctx.beginPath(); ctx.moveTo(a, 0); ctx.lineTo(a, REACH_H); ctx.lineTo(b, REACH_H); ctx.lineTo(b, 0); ctx.stroke(); ctx.setLineDash([]);
     if (h.side === ME) { if (h.obj.mass > 90) chevrons(sp.strike.x, sp.strike.y + 0.2); else if (AMMO.includes(h.obj.kind) && !sim.loaded(ME).length) ring(sp.seat.x, sp.seat.y + 0.1, 0.5); }
   } else if (!h && tut >= 0 && sp) {
-    const want = tut === 0 || tut === 1 ? 'boulder' : tut === 2 && !sim.loaded(ME).length ? 'rock' : null;
+    const want = tut >= 0 && tut <= 2 ? 'boulder' : null;
     const o = want && sim.objects.filter((q) => q.kind === want && q.x < -gap / 2 && !sim.loaded(ME).includes(q)).sort((p, q) => Math.abs(p.x - sp.arm.x) - Math.abs(q.x - sp.arm.x))[0];
     if (o) ring(o.x, o.y, (o.k.r || 0.3) + 0.3);
   }
   for (const g of gunners) { // where the enemy's shot is about to land
     const a = g.lastAim;
-    if (!a || g.side === ME || sim.time - a.t > 3.2 || a.x * g.side > -gap / 2) continue;
+    if (!a || g.assist || g.side === ME || sim.time - a.t > 3.2 || a.x * g.side > -gap / 2) continue;
     const k = (sim.time - a.t) / 3.2, r = 1.5 - k * 0.9;
     ctx.strokeStyle = `rgba(255,70,50,${0.9 - k * 0.5})`; ctx.lineWidth = 0.1; ctx.setLineDash([0.3, 0.2]); ctx.lineDashOffset = now * 2;
     ctx.beginPath(); ctx.arc(a.x, a.y, r, 0, 7); ctx.stroke(); ctx.setLineDash([]);
@@ -939,7 +940,7 @@ function update(dt) {
     endDrag(); ME = -ME; turnT = TURN; hover = null;
     banner(`<span style="color:${ME < 0 ? '#9cc0ff' : '#ff9d94'}">${ME < 0 ? 'Blue' : 'Red'}'s turn</span>`, 900); sfx('horn', { power: 0.3, rate: ME < 0 ? 1 : 1.2 });
   }
-  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Load a rock in the cradle, then drop a boulder on the short end of the arm. <b>F</b> fits the view, scroll zooms.', 9); }
+  if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Your squire loads the cradle. Lift a boulder high over the short end of the arm and let go. <b>F</b> fits the view, scroll zooms.', 9); }
   if (phase === 'ending' && (endT -= dt) <= 0) finish();
   if (G.mode === 'attract' && (winner ? (attractT -= dt) <= 0 : (attractT += dt) > 150)) attract();
   if (P.rain) { bolt = Math.max(0, bolt - dt * 3); if (Math.random() < dt * 0.12) { bolt = 1; setTimeout(() => sfx('boom', { power: 0.35, rate: 0.6 }), 400 + Math.random() * 900); } }

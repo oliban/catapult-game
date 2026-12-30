@@ -231,19 +231,20 @@ export class Sim {
     if (!p || p.obj.pinned || Math.abs(p.obj.x) < this.gap / 2 || this.held(p.obj)) return null;
     const s = Math.sign(p.obj.x);
     if ((side && s !== side) || (p.obj.kind === 'king' && !allowKing)) return null;
-    this.hands[s] = { obj: p.obj, lx: p.lx, ly: p.ly, tx: wx, ty: wy, spin: 0, side: s };
+    this.hands[s] = { obj: p.obj, lx: p.lx, ly: p.ly, tx: wx, ty: wy, spin: 0, side: s, key: s };
     return p.obj;
   }
-  grabObj(o, lx = 0, ly = 0) {
+  // key: which hand. Each town has its main hand (keyed by side) and may have helpers under other keys.
+  grabObj(o, lx = 0, ly = 0, key = 0) {
     const s = Math.sign(o.x);
     if (o.gone || o.pinned || this.held(o) || Math.abs(o.x) < this.gap / 2) return null;
-    this.hands[s] = { obj: o, lx, ly, tx: o.x, ty: o.y, spin: 0, side: s };
+    this.hands[key || s] = { obj: o, lx, ly, tx: o.x, ty: o.y, spin: 0, side: s, key: key || s };
     return o;
   }
   moveDrag(side, wx, wy) {
     const d = this.hands[side];
     if (!d) return;
-    const [a, b] = this.townRange(side);
+    const [a, b] = this.townRange(d.side);
     d.tx = Math.min(b, Math.max(a, wx));
     d.ty = Math.min(REACH_H, Math.max(0, wy));
   }
@@ -257,7 +258,7 @@ export class Sim {
 
   _applyDrag(d) {
     const o = d.obj;
-    if (o.gone) { this.hands[d.side] = null; return; }
+    if (o.gone) { this.hands[d.key] = null; return; }
     const b = o.body, p = b.translation(), a = b.rotation(), v = b.linvel(), w = b.angvel();
     const c = Math.cos(a), s = Math.sin(a);
     const rx = d.lx * c - d.ly * s, ry = d.lx * s + d.ly * c;
