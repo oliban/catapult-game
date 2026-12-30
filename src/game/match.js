@@ -24,12 +24,21 @@ export class Match {
     }
     this.world.settle(2);
     this.turn = PLAYER;
-    this.phase = 'aim'; // aim | flight | over
+    this.phase = 'aim'; // build | aim | flight | over
     this.timer = 0;
     this.winner = null;
     this.score = 0;
     this.shot = null;
     this.plan = null;
+  }
+
+  // Fortify: pieces can be placed and moved, and nothing takes damage until it is done.
+  startBuild() { this.phase = 'build'; this.world.armed = false; }
+  finishBuild() {
+    this.world.release();
+    this.world.settle(1.5);
+    this.phase = 'aim';
+    this.timer = 0;
   }
 
   get shooter() { return this.sides[this.turn]; }
@@ -88,6 +97,7 @@ export class Match {
     const before = w.events.length;
     w.step();
     this.timer += DT;
+    if (this.phase === 'build') return;
     for (let i = before; i < w.events.length; i++) {
       const e = w.events[i];
       if (e.type === 'break' && Math.sign(e.x) === FOE) this.score += e.score;

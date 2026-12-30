@@ -1,0 +1,505 @@
+import { initPhysics } from './sim/world.js';
+import { DT, MIN_SPEED, MAX_SPEED, AMMO } from './sim/defs.js';
+import { Match, campaignConfig, PLAYER, FOE } from './game/match.js';
+import { LEVELS } from './game/levels.js';
+import { View } from './game/view.js';
+import { PIECES, placement } from './game/build.js';
+import { THEMES } from './render/themes.js';
+import { TEAM } from './render/sprites.js';
+import { clamp } from './render/util.js';
+import { ammoIcon } from './ui/icons.js';
+import { sfx, unlockAudio, startMusic, toggleMute, isMuted } from './audio.js';
+
+const canvas = document.getElementById('game');
+const hud = document.getElementById('hud');
+const screen = document.getElementById('screen');
+
+await initPhysics();
+try { await Promise.all([document.fonts.load('900 60px Cinzel'), document.fonts.load('700 20px Cinzel')]); } catch { /* fallback serif */ }
+const view = new View(canvas);
+
+let match = null, mode = 'menu', setup = null, paused = false, ended = false, demoTimer = 0;
+const duel = { skill: 0.5, field: 'noon', castle: 'keep', fortify: true };
+
+// ---------- progress ----------
+const load = () => { try { return JSON.parse(localStorage.getItem('kingfall.stars')) || {}; } catch { return {}; } };
+const saveStars = (id, n) => { const p = load(); p[id] = Math.max(n, p[id] || 0); localStorage.setItem('kingfall.stars', JSON.stringify(p)); };
+
+// ---------- little DOM helpers ----------
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith('on')) e[k] = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  return e;
+}
+const button = (label, onclick, cls = '') => el('button', { class: `btn ${cls}`, onclick: () => { unlockAudio(); sfx.click(); onclick(); } }, label);
+const page = (cls, ...kids) => { screen.replaceChildren(el('div', { class: `page ${cls}` }, ...kids)); };
+const stars = (n) => el('div', { class: 'stars', html: '★'.repeat(n) + `<i>${'★'.repeat(3 - n)}</i>` });
+function banner(text) {
+  document.getElementById('banner')?.remove();
+  const b = el('div', { id: 'banner' }, text);
+  document.body.append(b);
+  setTimeout(() => b.remove(), 2400);
+}
+
+// ---------- matches ----------
+function newMatch(cfg, theme, opts) {
+  match?.dispose();
+  match = new Match(cfg);
+  view.attach(match, theme, opts);
+  paused = false;
+  ended = false;
+  cancelAim();
+}
+
+const FIELDS = {
+  noon: { name: 'Green Vale', gap: 34, wind: 0 },
+  sunset: { name: 'Ember Pass', gap: 40, wind: 1.2 },
+  snow: { name: 'Frost Reach', gap: 36, wind: -1, heights: [2, -1] },
+  storm: { name: 'Stormbreak', gap: 40, wind: 2.8 },
+  night: { name: 'Moonlit Chasm', gap: 46, wind: 0, obstacles: [{ x: 0, y: -14, w: 6, h: 44 }] },
+};
+const CASTLE_NAMES = { keep: 'Keep', outpost: 'Outpost', powderworks: 'Powder Works', icespire: 'Frostspire', bastion: 'Bastion', citadel: 'Citadel' };
+const ARSENAL = { stone: 99, cluster: 3, fire: 3, bomb: 2, iron: 2 };
+
+function demo() {
+  const keys = Object.keys(FIELDS);
+  const theme = ['sunset', 'night', 'dawn', 'dusk'][(Math.random() * 4) | 0];
+  const f = FIELDS[keys[(Math.random() * 3) | 0]];
+  const castles = Object.keys(CASTLE_NAMES);
+  const pick = () => castles[(Math.random() * castles.length) | 0];
+  newMatch({
+    ...f, wind: 0, seed: 1 + ((Math.random() * 1e6) | 0),
+    sides: { '-1': { castle: pick(), ammo: ARSENAL, ai: 0.6 }, 1: { castle: pick(), ammo: ARSENAL, ai: 0.6 } },
+  }, theme, { quiet: true });
+  demoTimer = 0;
+}
+
+function mainMenu() {
+  mode = 'menu';
+  hud.hidden = true;
+  if (!match || !view.quiet) demo();
+  startMusic('calm');
+  page('',
+    el('div', { class: 'title' }, 'KINGFALL'),
+    el('div', { class: 'tagline' }, 'Two kings. One gorge. A great many boulders.'),
+    button('Campaign', levelSelect, 'big'),
+    button('Duel the computer', () => duelSetup(false), 'big'),
+    button('Two players', () => duelSetup(true), 'big'),
+    button('Workshop', workshop, 'big ghost'),
+    el('div', { class: 'row' }, button('How to play', howTo, 'small ghost'), muteButton()),
+  );
+}
+
+function muteButton() {
+  const b = button(isMuted() ? 'Sound: off' : 'Sound: on', () => { b.textContent = toggleMute() ? 'Sound: off' : 'Sound: on'; }, 'small ghost');
+  return b;
+}
+
+function howTo() {
+  page('shade',
+    el('h2', {}, 'How to play'),
+    el('div', { class: 'panel help', html: `
+      <h3>Aim</h3>Drag anywhere to draw back the catapult, like a slingshot. The further you pull, the harder it throws. Release to fire; drag back to where you started to cancel. Keyboard: arrows aim, Enter fires.
+      <h3>Strike</h3>While a shot is flying, click (or press Space) to use its trick.
+      ${['stone', 'cluster', 'fire', 'bomb', 'iron'].map((k) => `<div class="ammo-line"><img src="${ammoIcon(k)}" alt=""> <b>${AMMO[k].name}</b> ${AMMO[k].hint.replace('Click in flight: ', '— ')}</div>`).join('')}
+      <h3>Win</h3>Bring down the enemy king: hit him, drop his castle on him, set him alight, or knock him into the gorge.
+      <h3>Camera</h3>Scroll to zoom, right-drag to look around. 1-5 picks ammunition, R restarts, Esc pauses, M mutes.` }),
+    button('Back', mainMenu, 'ghost'),
+  );
+}
+
+function levelSelect() {
+  const got = load();
+  page('shade',
+    el('h2', {}, 'Campaign'),
+    el('div', { class: 'levels' }, LEVELS.map((lv, i) => {
+      const open = i === 0 || got[LEVELS[i - 1].id] > 0;
+      return el('button', { class: 'panel card', disabled: !open, onclick: () => { unlockAudio(); sfx.click(); playLevel(i); } },
+        el('div', { class: 'num' }, open ? String(i + 1) : '🔒'), el('div', { class: 'name' }, lv.name), stars(got[lv.id] || 0));
+    })),
+    button('Back', mainMenu, 'ghost'),
+  );
+}
+
+function playLevel(i) {
+  mode = 'campaign';
+  setup = () => playLevel(i);
+  const lv = LEVELS[i];
+  newMatch(campaignConfig(lv), lv.theme);
+  view.levelIndex = i;
+  startHud(lv.name, lv.tip);
+  banner(lv.name);
+}
+
+function duelSetup(two) {
+  const seg = (key, options) => {
+    const wrap = el('div', { class: 'seg' });
+    for (const [value, label] of options) {
+      wrap.append(button(label, () => {
+        duel[key] = value;
+        for (const c of wrap.children) c.classList.toggle('on', c.textContent === label);
+      }, `small ghost ${duel[key] === value ? 'on' : ''}`));
+    }
+    return wrap;
+  };
+  page('shade',
+    el('h2', {}, two ? 'Two players' : 'Duel'),
+    el('div', { class: 'panel' },
+      two ? null : [el('div', { class: 'label' }, 'Opponent'), seg('skill', [[0.2, 'Squire'], [0.5, 'Knight'], [0.82, 'Warlord']])],
+      el('div', { class: 'label' }, 'Battlefield'), seg('field', Object.entries(FIELDS).map(([k, f]) => [k, f.name])),
+      el('div', { class: 'label' }, 'Castles'), seg('castle', Object.entries(CASTLE_NAMES)),
+      el('div', { class: 'label' }, 'Fortify before battle'), seg('fortify', [[true, 'Yes'], [false, 'No']]),
+    ),
+    el('div', { class: 'row' }, button('Back', mainMenu, 'ghost'), button('To battle!', () => playDuel(two), 'big')),
+  );
+}
+
+function playDuel(two) {
+  mode = two ? 'versus' : 'duel';
+  setup = () => playDuel(two);
+  const f = FIELDS[duel.field];
+  newMatch({
+    ...f, seed: 1 + ((Math.random() * 1e6) | 0),
+    sides: { '-1': { castle: duel.castle, ammo: ARSENAL }, 1: { castle: duel.castle, ammo: ARSENAL, ai: two ? null : duel.skill } },
+  }, duel.field);
+  if (duel.fortify) startBuild(PLAYER, 24);
+  else beginBattle(f.name);
+}
+
+function beginBattle(name) {
+  startHud(name, mode === 'versus' ? 'Blue fires first. Take turns.' : 'Drag anywhere to aim. Destroy the red king before he finds yours.');
+  banner(name);
+}
+
+function workshop() {
+  mode = 'workshop';
+  setup = workshop;
+  newMatch({ gap: 34, endless: true, sides: { '-1': { castle: null, ammo: { stone: 99, cluster: 99, fire: 99, bomb: 99, iron: 99 } }, 1: { castle: 'keep', ammo: {} } } }, 'dusk');
+  startBuild(FOE, Infinity);
+}
+
+// ---------- fortify / workshop building ----------
+let build = null;
+function startBuild(side, budget) {
+  match.startBuild();
+  build = { side, budget, kind: 'block', rotated: false, mine: new Map(), x: 0, y: 0, moving: false };
+  canvas.classList.add('build');
+  screen.replaceChildren();
+  hud.hidden = false;
+  drawBuildHud();
+  banner(mode === 'workshop' ? 'Workshop' : `Fortify, ${TEAM[side].name}!`);
+  buildCamera();
+}
+function buildCamera() {
+  const w = match.world, s = build.side, a = w.at(s, 2), b = w.at(s, 31);
+  view.cam.frame(Math.min(a, b), Math.max(a, b), w.ground(s), 17, 0.72);
+  view.manual = 1e9;
+}
+function drawBuildHud() {
+  const pal = el('div', { class: 'palette' },
+    build.budget === Infinity ? null : el('span', { class: 'budget' }, `${build.budget} stone`),
+    Object.entries(PIECES).filter(([k]) => mode === 'workshop' || k !== 'keg').map(([k, p]) =>
+      button(build.budget === Infinity ? p.name : `${p.name} · ${p.cost}`, () => { build.kind = k; drawBuildHud(); }, `small ghost ${build.kind === k ? 'on' : ''}`)),
+    button('Rotate', () => { build.rotated = !build.rotated; }, 'small ghost'),
+    mode === 'workshop'
+      ? [button('Test fire', endBuild, 'small'), button('Leave', mainMenu, 'small ghost')]
+      : button('Ready!', endBuild, 'small'),
+  );
+  hud.replaceChildren(el('div', { class: 'tip' }, 'Click to place. Drag a piece to move it. Right-click removes your pieces. R rotates. Protect your king.'), pal);
+}
+function updateGhost() {
+  view.ghost = null;
+  if (!build || build.moving) return;
+  const w = match.world;
+  const wx = view.cam.worldX(build.x), wy = view.cam.worldY(build.y);
+  if (w.pick(wx, wy)) return;
+  const p = PIECES[build.kind];
+  const g = placement(w, build.side, p, wx, wy, build.rotated);
+  g.ok &&= p.cost <= build.budget;
+  view.ghost = g;
+}
+function buildDown(e) {
+  const w = match.world, wx = view.cam.worldX(e.clientX), wy = view.cam.worldY(e.clientY);
+  const hit = w.pick(wx, wy);
+  if (e.button === 2) {
+    if (hit && (build.mine.has(hit.obj.id) || mode === 'workshop') && hit.obj.type !== 'king') {
+      if (build.mine.has(hit.obj.id)) build.budget += build.mine.get(hit.obj.id);
+      w._remove(hit.obj);
+      sfx.wood();
+      drawBuildHud();
+    }
+    return;
+  }
+  if (hit) { build.moving = !!w.grab(wx, wy, build.side); return; }
+  updateGhost();
+  const g = view.ghost, p = PIECES[build.kind];
+  if (!g?.ok) return;
+  const obj = w.addPiece(p.mat, g.x, g.y, p.w, p.h, build.rotated ? Math.PI / 2 : 0);
+  build.budget -= p.cost;
+  build.mine.set(obj.id, p.cost);
+  view.fx.dust(g.x, g.y - g.h / 2, 5, 0.4);
+  sfx.thud(6);
+  drawBuildHud();
+}
+function endBuild() {
+  const side = build.side;
+  match.finishBuild();
+  build = null;
+  view.ghost = null;
+  view.manual = 0;
+  canvas.classList.remove('build');
+  if (mode === 'versus' && side === PLAYER) { hud.replaceChildren(); startBuild(FOE, 24); return; }
+  if (mode === 'workshop') {
+    startHud('Workshop', 'Unlimited ammunition. Press B to go back to building.');
+  } else beginBattle(FIELDS[duel.field].name);
+}
+function rebuild() {
+  if (mode !== 'workshop' || build || match.phase !== 'aim') return;
+  startBuild(FOE, Infinity);
+}
+
+// ---------- battle HUD ----------
+let hudRefs = null, lastHudKey = '', tipTimer = 0;
+function startHud(title, tip) {
+  screen.replaceChildren();
+  hud.hidden = false;
+  startMusic('battle');
+  const side = (s, cls) => {
+    const fill = el('b', { style: `background:${TEAM[s].main};width:100%` });
+    const info = el('span', {});
+    const who = s === PLAYER ? (mode === 'versus' ? 'Blue' : 'You') : mode === 'duel' ? 'Computer' : mode === 'campaign' ? 'Red King' : 'Red';
+    return { fill, info, node: el('div', { class: `side ${cls}` }, el('div', { class: 'who' }, el('span', {}, who), info), el('div', { class: 'bar' }, fill)) };
+  };
+  const left = side(PLAYER, 'left'), right = side(FOE, 'right');
+  const sub = el('div', { class: 'sub' });
+  const ammo = el('div', { class: 'bottom' });
+  const tipEl = el('div', { class: 'tip' }, tip);
+  hud.replaceChildren(
+    el('div', { class: 'top' }, left.node,
+      el('div', { class: 'mid' }, el('div', { class: 'lv' }, title), sub,
+        el('div', { class: 'tools' },
+          button('⏸', pauseMenu, 'small ghost'), button('↻', () => setup(), 'small ghost'),
+          mode === 'workshop' ? button('Build', rebuild, 'small ghost') : null)),
+      right.node),
+    tipEl, ammo,
+  );
+  hudRefs = { left, right, sub, ammo, tip: tipEl };
+  lastHudKey = '';
+  tipTimer = 9;
+}
+
+function updateHud(dt) {
+  if (!hudRefs || build || mode === 'menu') return;
+  tipTimer -= dt;
+  hudRefs.tip.style.opacity = tipTimer > 0 ? 1 : 0;
+  const m = match, w = m.world;
+  for (const [s, ref] of [[PLAYER, hudRefs.left], [FOE, hudRefs.right]]) {
+    const kings = w.kings[s] || [];
+    ref.node.style.visibility = kings.length ? 'visible' : 'hidden';
+    const hp = kings.reduce((a, k) => a + (k.gone && !k.dead ? 0 : k.hp), 0) / Math.max(1, kings.length);
+    ref.fill.style.width = `${hp}%`;
+    ref.info.textContent = `${Math.ceil(hp)}%`;
+  }
+  const windText = w.wind ? `Wind ${w.wind > 0 ? '→' : '←'} ${Math.abs(w.wind).toFixed(1)}` : 'No wind';
+  const score = mode === 'campaign' ? ` · Score ${m.score.toLocaleString('en')}` : '';
+  const turn = mode === 'versus' || mode === 'duel' ? ` · ${m.turn === PLAYER ? (mode === 'duel' ? 'Your turn' : "Blue's turn") : mode === 'duel' ? 'Enemy turn' : "Red's turn"}` : '';
+  hudRefs.sub.textContent = windText + score + turn;
+
+  const human = !m.sides[m.turn].gunner ? m.turn : PLAYER;
+  const sd = m.sides[human];
+  const key = `${human}:${sd.selected}:${JSON.stringify(sd.ammo)}:${m.turn}`;
+  if (key === lastHudKey) return;
+  lastHudKey = key;
+  hudRefs.ammo.replaceChildren(...Object.entries(sd.ammo).map(([k, n], i) =>
+    el('button', {
+      class: `ammo ${sd.selected === k ? 'on' : ''}`, disabled: n <= 0 || m.turn !== human, title: AMMO[k].hint,
+      onclick: () => pickAmmo(k),
+    }, el('kbd', {}, String(i + 1)), el('img', { src: ammoIcon(k), alt: '' }), el('span', {}, AMMO[k].name), el('em', {}, n >= 99 ? '∞' : String(n)))));
+}
+function pickAmmo(k) {
+  if (match.select(k)) { sfx.click(); hudRefs.tip.textContent = `${AMMO[k].name} — ${AMMO[k].hint}`; tipTimer = 4; }
+}
+
+function pauseMenu() {
+  if (mode === 'menu' || build) return;
+  paused = true;
+  page('shade', el('h2', {}, 'Paused'),
+    button('Resume', resume, 'big'),
+    button('Restart', () => setup(), 'big ghost'),
+    button('Main menu', mainMenu, 'big ghost'),
+    muteButton());
+}
+function resume() { paused = false; screen.replaceChildren(); }
+
+function endScreen() {
+  const m = match;
+  const win = m.winner === PLAYER;
+  const i = view.levelIndex;
+  if (mode === 'campaign') {
+    const n = m.stars();
+    if (win) { saveStars(LEVELS[i].id, n); sfx.win(); } else sfx.lose();
+    const starRow = el('div', { class: 'endstars' }, [0, 1, 2].map((s) => el('span', { class: s < n ? '' : 'off', style: `animation-delay:${0.3 + s * 0.35}s` }, '★')));
+    for (let s = 0; s < n; s++) setTimeout(() => sfx.star(s), 300 + s * 350);
+    page('shade',
+      el('h2', {}, win ? (i === LEVELS.length - 1 ? 'Long live the Blue King!' : 'Victory!') : 'Defeat'),
+      win ? starRow : el('div', { class: 'tagline' }, m.aliveKings(PLAYER) === 0 && m.hasKing(PLAYER) ? 'Your king has fallen.' : 'Out of ammunition.'),
+      el('div', { class: 'tagline' }, `${m.sides[PLAYER].shots} shot${m.sides[PLAYER].shots === 1 ? '' : 's'} · score ${m.score.toLocaleString('en')}${win ? ` · 3 stars in ${LEVELS[i].par[0]}` : ''}`),
+      el('div', { class: 'row' },
+        button('Levels', () => { demo(); levelSelect(); mode = 'menu'; hud.hidden = true; }, 'ghost'),
+        button('Retry', () => setup(), win ? 'ghost' : 'big'),
+        win && i < LEVELS.length - 1 ? button('Next siege', () => playLevel(i + 1), 'big') : null));
+    return;
+  }
+  const title = mode === 'versus' ? `${TEAM[m.winner].name} wins!` : win ? 'Victory!' : 'Defeat';
+  if (mode === 'versus' || win) sfx.win(); else sfx.lose();
+  page('shade', el('h2', {}, title),
+    el('div', { class: 'tagline' }, `Decided in ${m.sides[m.winner].shots} shots.`),
+    el('div', { class: 'row' }, button('Main menu', mainMenu, 'ghost'), button('Rematch', () => setup(), 'big')));
+}
+
+view.onKingDown = (side) => {
+  if (mode === 'menu') return;
+  banner(`The ${TEAM[side].name} King has fallen!`);
+};
+
+// ---------- aiming ----------
+let drag = null, pan = null, keyAim = null, lastRatchet = 0;
+const humanTurn = () => mode !== 'menu' && !paused && !build && match.phase === 'aim' && !match.sides[match.turn].gunner;
+
+function cancelAim() { drag = null; keyAim = null; view.aim = null; }
+function setAim(angle, power) {
+  const speed = MIN_SPEED + power * (MAX_SPEED - MIN_SPEED);
+  view.aim = { side: match.turn, angle, power, speed, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+  if (Math.abs(power - lastRatchet) > 0.035) { lastRatchet = power; sfx.ratchet(power); }
+}
+function shoot() {
+  const a = view.aim;
+  cancelAim();
+  if (a && match.fire(a.vx, a.vy)) tipTimer = Math.min(tipTimer, 1);
+}
+
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('pointerdown', (e) => {
+  unlockAudio();
+  if (mode === 'menu') return;
+  canvas.setPointerCapture(e.pointerId);
+  if (e.button === 1 || (e.button === 2 && !build)) { pan = { x: e.clientX, y: e.clientY }; return; }
+  if (build) { buildDown(e); return; }
+  if (paused) return;
+  if (match.phase === 'flight') { if (!match.sides[match.turn].gunner) match.ability(); return; }
+  if (humanTurn()) { drag = { x: e.clientX, y: e.clientY }; keyAim = null; view.manual = 0; }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (pan) {
+    const c = view.cam;
+    c.t.x -= (e.clientX - pan.x) / c.z; c.t.y += (e.clientY - pan.y) / c.z;
+    c.x = c.t.x; c.y = c.t.y;
+    pan = { x: e.clientX, y: e.clientY };
+    if (!build) view.manual = 4;
+    return;
+  }
+  if (build) {
+    build.x = e.clientX; build.y = e.clientY;
+    if (build.moving) match.world.moveDrag(view.cam.worldX(e.clientX), view.cam.worldY(e.clientY));
+    return;
+  }
+  if (!drag || !humanTurn()) return;
+  // slingshot: pull away from where you want to shoot
+  const dx = drag.x - e.clientX, dy = e.clientY - drag.y;
+  const len = Math.hypot(dx, dy), full = Math.min(innerWidth, innerHeight) * 0.36;
+  const dir = -match.turn;
+  if (len < 14 || dx * dir < 0) { view.aim = null; return; }
+  setAim(Math.atan2(dy, dx), clamp((len - 14) / full, 0, 1));
+});
+const up = () => {
+  pan = null;
+  if (build?.moving) { build.moving = false; match.world.release(); }
+  if (drag) { drag = null; if (view.aim && humanTurn()) shoot(); else view.aim = null; }
+};
+canvas.addEventListener('pointerup', up);
+canvas.addEventListener('pointercancel', () => { pan = null; cancelAim(); });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (mode === 'menu') return;
+  const c = view.cam, wx = c.worldX(e.clientX), wy = c.worldY(e.clientY);
+  c.t.z = clamp(c.t.z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0015)), 5, 80);
+  c.t.x = wx - (e.clientX - c.W / 2) / c.t.z;
+  c.t.y = wy - (c.H / 2 - e.clientY) / c.t.z;
+  if (!build) view.manual = 4;
+}, { passive: false });
+
+addEventListener('keydown', (e) => {
+  const k = e.key;
+  unlockAudio();
+  if (k === 'm' || k === 'M') { toggleMute(); return; }
+  if (mode === 'menu') return;
+  if (k === 'Escape') { if (drag) cancelAim(); else if (paused) resume(); else if (!ended) pauseMenu(); return; }
+  if (build) {
+    if (k === 'r' || k === 'R') build.rotated = !build.rotated;
+    if (k === 'Enter') endBuild();
+    return;
+  }
+  if (paused) return;
+  if (k === 'r' || k === 'R') setup();
+  if (k === 'b' || k === 'B') rebuild();
+  if (k >= '1' && k <= '9') { const kind = Object.keys(match.sides[match.turn].ammo)[+k - 1]; if (kind && humanTurn()) pickAmmo(kind); }
+  if (k === ' ' || k === 'Enter') {
+    e.preventDefault();
+    if (match.phase === 'flight' && !match.sides[match.turn].gunner) match.ability();
+    else if (humanTurn() && view.aim) shoot();
+  }
+  if (k.startsWith('Arrow') && humanTurn()) {
+    e.preventDefault();
+    const dir = -match.turn;
+    keyAim ||= { elev: 0.75, power: 0.55 };
+    const step = e.shiftKey ? 0.004 : 0.02;
+    if (k === 'ArrowUp') keyAim.elev = Math.min(1.45, keyAim.elev + step);
+    if (k === 'ArrowDown') keyAim.elev = Math.max(-0.2, keyAim.elev - step);
+    if (k === (dir > 0 ? 'ArrowRight' : 'ArrowLeft')) keyAim.power = Math.min(1, keyAim.power + step);
+    if (k === (dir > 0 ? 'ArrowLeft' : 'ArrowRight')) keyAim.power = Math.max(0, keyAim.power - step);
+    setAim(dir > 0 ? keyAim.elev : Math.PI - keyAim.elev, keyAim.power);
+  }
+});
+
+// ---------- loop ----------
+let last = performance.now(), acc = 0, lastTurn = 0, endDelay = 0;
+function advance(dt) {
+  if (!paused) {
+    acc += dt * view.timeScale();
+    for (let n = 0; acc >= DT && n < 10; n++, acc -= DT) match.step();
+    if (acc > DT * 10) acc = 0;
+    view.update(dt);
+  }
+  if (build) updateGhost();
+  if (mode === 'menu') {
+    demoTimer += dt;
+    if (demoTimer > 70 || (match.phase === 'over' && (endDelay += dt) > 5)) { endDelay = 0; demo(); }
+  } else if (!paused) {
+    if (match.phase === 'aim' && match.turn !== lastTurn) {
+      lastTurn = match.turn;
+      cancelAim();
+      if (mode === 'versus') banner(`${TEAM[match.turn].name}'s turn`);
+    }
+    if (match.phase === 'over' && !ended) { ended = true; endDelay = 2.6; cancelAim(); }
+    if (ended && endDelay > 0 && (endDelay -= dt) <= 0) endScreen();
+  }
+  updateHud(dt);
+}
+function tick(t) {
+  const dt = Math.min(0.05, (t - last) / 1000);
+  last = t;
+  advance(dt);
+  view.draw(dt);
+  requestAnimationFrame(tick);
+}
+
+mainMenu();
+requestAnimationFrame(tick);
+
+// hooks for the automated playtests in tools/
+window.__kf = { get match() { return match; }, view, playLevel, playDuel, workshop, mainMenu, levelSelect, duel, THEMES };
