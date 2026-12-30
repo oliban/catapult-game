@@ -60,7 +60,7 @@ h2 { font-size: clamp(28px, 4vw, 44px); color: #ffd978; text-shadow: 0 3px 0 #3a
 .side { width: min(30vw, 300px); }
 .side .who { font-family: Cinzel, serif; font-size: 14px; text-shadow: 0 2px 6px #000; display: flex; justify-content: space-between; margin-bottom: 4px; }
 .side.right .who { flex-direction: row-reverse; }
-.bar { height: 14px; background: rgba(15,8,14,.75); border: 2px solid #b98a45; border-radius: 8px; overflow: hidden; }
+.bar { height: 14px; background: rgba(15,8,14,.75); border: 2px solid #f0c46a; box-shadow: 0 0 0 2px rgba(20,8,4,.75), inset 0 2px 3px rgba(0,0,0,.6); border-radius: 8px; overflow: hidden; }
 .bar b { display: block; height: 100%; transition: width .35s; }
 .side.right .bar b { margin-left: auto; }
 .mid { text-align: center; text-shadow: 0 2px 6px #000; }

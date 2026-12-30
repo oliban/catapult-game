@@ -5,6 +5,7 @@ import { Gunner } from '../sim/ai.js';
 import { DT, MAX_SPEED } from '../sim/defs.js';
 
 export const PLAYER = -1, FOE = 1;
+export const RELOAD = 4.5; // seconds between your shots in a real-time battle
 
 export class Match {
   // cfg: { gap, heights, wind, obstacles, sides: { '-1': {castle, ammo, ai}, 1: {castle, ammo, ai} }, campaign, seed }
@@ -20,6 +21,8 @@ export class Match {
         gunner: c.ai != null ? new Gunner(s, c.ai, () => this.world.rand()) : null,
         shots: 0,
         selected: Object.keys(c.ammo)[0],
+        reload: 0,
+        skill: c.ai,
       };
     }
     cfg.build?.(this.world);
@@ -43,6 +46,10 @@ export class Match {
     this.timer = 0;
   }
 
+  // In real time `turn` stays with the player; the computer fires on its own clock.
+  get realtime() { return !!this.cfg.realtime; }
+  ready(side) { return this.phase === 'aim' && this.sides[side].reload <= 0; }
+
   get shooter() { return this.sides[this.turn]; }
   aliveKings(side) { return (this.world.kings[side] || []).filter((k) => !k.dead).length; }
   hasKing(side) { return !!this.world.kings[side]?.length; }
@@ -53,19 +60,54 @@ export class Match {
     return false;
   }
 
-  fire(vx, vy, kind = this.shooter.selected) {
-    if (this.phase !== 'aim' || !(this.shooter.ammo[kind] > 0)) return false;
+  fire(vx, vy, kind, side = this.turn) {
+    const sd = this.sides[side];
+    kind ||= sd.selected;
+    if (this.phase !== 'aim' || !(sd.ammo[kind] > 0) || (this.realtime && sd.reload > 0)) return false;
     const sp = Math.hypot(vx, vy);
     if (sp > MAX_SPEED) { vx *= MAX_SPEED / sp; vy *= MAX_SPEED / sp; }
-    this.shooter.ammo[kind]--;
-    this.shooter.shots++;
-    this.shot = this.world.launch(this.turn, kind, vx, vy);
+    sd.ammo[kind]--;
+    sd.shots++;
+    const shot = this.world.launch(side, kind, vx, vy);
+    if (this.realtime) {
+      sd.reload = sd.gunner ? 8.5 - sd.skill * 3.5 : RELOAD;
+      sd.shot = shot;
+      if (!(sd.ammo[sd.selected] > 0)) sd.selected = Object.keys(sd.ammo).find((k) => sd.ammo[k] > 0);
+      return true;
+    }
+    this.shot = shot;
     this.phase = 'flight';
     this.timer = 0;
     return true;
   }
 
-  ability() { return this.phase === 'flight' && this.world.ability(this.shot); }
+  // the newest live shot of a side, including the pieces it split into
+  _liveShot(side) {
+    const mine = this.world.shots().filter((s) => s.side === side && !s.used && !s.hit);
+    return mine[mine.length - 1];
+  }
+
+  ability(side = this.turn) {
+    if (this.realtime) return this.phase === 'aim' && this.world.ability(this._liveShot(side));
+    return this.phase === 'flight' && this.world.ability(this.shot);
+  }
+
+  _stepRealtime() {
+    for (const side of [PLAYER, FOE]) {
+      const sd = this.sides[side];
+      sd.reload = Math.max(0, sd.reload - DT);
+      if (!sd.gunner || this.phase !== 'aim') continue;
+      if (sd.plan?.abilityAt != null && sd.shot && !sd.shot.gone && this.world.time - sd.shot.born >= sd.plan.abilityAt) {
+        sd.plan.abilityAt = null;
+        this.world.ability(sd.shot);
+      }
+      if (sd.reload > 0 || this.timer < 2.5) continue;
+      // wind up for a moment so the player can see it coming
+      if (!sd.windup) { sd.plan = sd.gunner.aim(this.world, sd.ammo); sd.windup = 1.3; }
+      sd.windup -= DT;
+      if (sd.windup <= 0) { sd.windup = 0; this.fire(sd.plan.vx, sd.plan.vy, sd.plan.kind, side); }
+    }
+  }
 
   _nextTurn() {
     if (this.cfg.endless && this.hasKing(FOE) && !this.aliveKings(FOE)) return this._end(PLAYER);
@@ -113,6 +155,7 @@ export class Match {
       }
     }
     this._checkKings();
+    if (this.realtime) return this._stepRealtime();
     if (this.phase === 'flight') {
       // keep a handle on a live shot so the camera and ability have something to follow
       if (this.shot?.gone) this.shot = w.shots()[0] || this.shot;

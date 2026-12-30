@@ -8,7 +8,7 @@ import { drawPiece, drawKing, drawShot, drawCatapult, TEAM } from '../render/spr
 import { clamp, rnd, TAU, makeCanvas, drawBlob } from '../render/util.js';
 import { GRAVITY, DT, GORGE_DEPTH, AMMO } from '../sim/defs.js';
 import { sfx } from '../audio.js';
-import { PLAYER, FOE } from './match.js';
+import { PLAYER, FOE, RELOAD } from './match.js';
 
 export class View {
   constructor(canvas) {
@@ -109,7 +109,7 @@ export class View {
     for (const e of w.events) {
       switch (e.type) {
         case 'launch':
-          this.swing[e.side] = 1; this.wobble[e.side] = 1; this.combo = 0; this.hold = null; this.manual = 0;
+          this.swing[e.side] = 1; this.wobble[e.side] = 1; this.combo = 0; this.hold = null; if (!m.realtime) this.manual = 0;
           this.paths[e.side] = [];
           fx.dust(e.x, w.ground(e.side) + 0.3, 8, 0.8);
           fx.shake = Math.max(fx.shake, 0.18);
@@ -240,11 +240,18 @@ export class View {
       const side = m.sides[s];
       if (s === FOE && !side.gunner && !Object.keys(side.ammo).length) continue; // nobody to man it
       const p = w.launchPoint(s);
-      const mine = m.turn === s && m.phase === 'aim';
-      const pull = mine ? (this.aim?.side === s ? this.aim.power : side.gunner && m.plan ? clamp((m.timer - 0.5) / 1.2, 0, 1) * clamp(m.plan.speed / 40, 0.3, 1) : 0) : 0;
+      let mine = m.turn === s && m.phase === 'aim';
+      let pull = mine ? (this.aim?.side === s ? this.aim.power : side.gunner && m.plan ? clamp((m.timer - 0.5) / 1.2, 0, 1) * clamp(m.plan.speed / 40, 0.3, 1) : 0) : 0;
+      let loaded = m.ammoLeft(s) > 0 && !(m.phase === 'flight' && m.turn === s);
+      if (m.realtime) {
+        mine = m.ready(s);
+        loaded = loaded && mine;
+        pull = this.aim?.side === s ? this.aim.power : side.windup ? clamp((1.3 - side.windup) / 1.1, 0, 1) * clamp(side.plan.speed / 40, 0.3, 1) : 0;
+      }
       drawCatapult(ctx, s, p.x, w.ground(s), {
-        pull, swing: this.swing[s], wobble: this.wobble[s], ammo: m.ammoLeft(s) > 0 && !(m.phase === 'flight' && m.turn === s) ? side.selected : null, now, active: mine && !this.quiet,
+        pull, swing: this.swing[s], wobble: this.wobble[s], ammo: loaded ? side.selected : null, now, active: mine && !this.quiet,
       });
+      if (m.realtime && side.reload > 0) this.reloadRing(ctx, p.x, w.ground(s) + 5.2, 1 - side.reload / (side.gunner ? 8.5 - side.skill * 3.5 : RELOAD));
     }
 
     if (theme.torches) this.torches(ctx, gctx, w, now);
@@ -349,6 +356,13 @@ export class View {
     ctx.strokeText('Drag back, then let go', x0 - cam.W * 0.05, y0 + cam.H * 0.24);
     ctx.fillText('Drag back, then let go', x0 - cam.W * 0.05, y0 + cam.H * 0.24);
     ctx.globalAlpha = 1;
+  }
+
+  reloadRing(ctx, x, y, k) {
+    ctx.lineWidth = 0.28; ctx.strokeStyle = 'rgba(20,10,20,.6)';
+    ctx.beginPath(); ctx.arc(x, y, 0.75, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = '#ffd23f';
+    ctx.beginPath(); ctx.arc(x, y, 0.75, Math.PI / 2, Math.PI / 2 - TAU * k, true); ctx.stroke();
   }
 
   torches(ctx, gctx, w, now) {

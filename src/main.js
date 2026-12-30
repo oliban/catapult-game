@@ -20,7 +20,7 @@ try { await Promise.all([document.fonts.load('900 60px Cinzel'), document.fonts.
 const view = new View(canvas);
 
 let match = null, mode = 'menu', setup = null, paused = false, ended = false, demoTimer = 0;
-const duel = { skill: 0.5, field: 'noon', castle: 'keep', fortify: true };
+const duel = { skill: 0.5, field: 'noon', castle: 'keep', fortify: true, pace: 'turns' };
 
 // ---------- progress ----------
 const load = () => { try { return JSON.parse(localStorage.getItem('kingfall.stars')) || {}; } catch { return {}; } };
@@ -198,7 +198,8 @@ function duelSetup(two) {
   page('shade',
     el('h2', {}, two ? 'Two players' : 'Duel'),
     el('div', { class: 'panel' },
-      two ? null : [el('div', { class: 'label' }, 'Opponent'), seg('skill', [[0.2, 'Squire'], [0.5, 'Knight'], [0.82, 'Warlord']])],
+      two ? null : [el('div', { class: 'label' }, 'Opponent'), seg('skill', [[0.2, 'Squire'], [0.5, 'Knight'], [0.82, 'Warlord']]),
+        el('div', { class: 'label' }, 'Pace'), seg('pace', [['turns', 'Take turns'], ['blitz', 'Blitz (real time)']])],
       el('div', { class: 'label' }, 'Battlefield'), seg('field', Object.entries(FIELDS).map(([k, f]) => [k, f.name])),
       el('div', { class: 'label' }, 'Castles'), seg('castle', Object.entries(CASTLE_NAMES)),
       el('div', { class: 'label' }, 'Fortify before battle'), seg('fortify', [[true, 'Yes'], [false, 'No']]),
@@ -212,7 +213,7 @@ function playDuel(two) {
   setup = () => playDuel(two);
   const f = FIELDS[duel.field];
   newMatch({
-    ...f, seed: 1 + ((Math.random() * 1e6) | 0),
+    ...f, seed: 1 + ((Math.random() * 1e6) | 0), realtime: !two && duel.pace === 'blitz',
     sides: { '-1': { castle: duel.castle, ammo: ARSENAL }, 1: { castle: duel.castle, ammo: ARSENAL, ai: two ? null : duel.skill } },
   }, duel.field);
   if (duel.fortify) startBuild(PLAYER, 24);
@@ -220,7 +221,8 @@ function playDuel(two) {
 }
 
 function beginBattle(name) {
-  startHud(name, mode === 'versus' ? 'Blue fires first. Take turns.' : 'Drag anywhere to aim. Destroy the red king before he finds yours.');
+  startHud(name, match.realtime ? 'No turns! Fire as soon as you are reloaded. Your shots can knock his out of the air.'
+    : mode === 'versus' ? 'Blue fires first. Take turns.' : 'Drag anywhere to aim. Destroy the red king before he finds yours.');
   banner(name);
 }
 
@@ -318,7 +320,7 @@ function startHud(title, tip) {
   hud.hidden = false;
   startMusic('battle');
   const side = (s, cls) => {
-    const fill = el('b', { style: `background:${TEAM[s].main};width:100%` });
+    const fill = el('b', { style: `background:linear-gradient(${TEAM[s].light},${TEAM[s].main} 70%);width:100%` });
     const info = el('span', {});
     const who = s === PLAYER ? (mode === 'versus' ? 'Blue' : 'You') : mode === 'duel' ? 'Computer' : mode === 'campaign' || mode === 'conquest' ? 'Red King' : 'Red';
     return { fill, info, node: el('div', { class: `side ${cls}` }, el('div', { class: 'who' }, el('span', {}, who), info), el('div', { class: 'bar' }, fill)) };
@@ -355,7 +357,7 @@ function updateHud(dt) {
   }
   const windText = w.wind ? `Wind ${w.wind > 0 ? '→' : '←'} ${Math.abs(w.wind).toFixed(1)}` : 'No wind';
   const score = mode === 'campaign' ? ` · Score ${m.score.toLocaleString('en')}` : mode === 'conquest' ? ` · Score ${(run.score + m.score).toLocaleString('en')}` : '';
-  const turn = mode === 'versus' || mode === 'duel' ? ` · ${m.turn === PLAYER ? (mode === 'duel' ? 'Your turn' : "Blue's turn") : mode === 'duel' ? 'Enemy turn' : "Red's turn"}` : '';
+  const turn = m.realtime ? ' · Blitz' : mode === 'versus' || mode === 'duel' ? ` · ${m.turn === PLAYER ? (mode === 'duel' ? 'Your turn' : "Blue's turn") : mode === 'duel' ? 'Enemy turn' : "Red's turn"}` : '';
   hudRefs.sub.textContent = windText + score + turn;
 
   const human = !m.sides[m.turn].gunner ? m.turn : PLAYER;
@@ -418,7 +420,7 @@ view.onKingDown = (side) => {
 
 // ---------- aiming ----------
 let drag = null, pan = null, keyAim = null, lastRatchet = 0;
-const humanTurn = () => mode !== 'menu' && !paused && !build && match.phase === 'aim' && !match.sides[match.turn].gunner;
+const humanTurn = () => mode !== 'menu' && !paused && !build && match.phase === 'aim' && !match.sides[match.turn].gunner && (!match.realtime || match.ready(match.turn));
 
 function cancelAim() { drag = null; keyAim = null; view.aim = null; }
 function setAim(angle, power, from, to) {
@@ -446,6 +448,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (build) { buildDown(e); return; }
   if (paused) return;
   if (match.phase === 'flight') { if (!match.sides[match.turn].gunner) match.ability(); return; }
+  // real time: a press is the trick if you have a shot up and are still reloading
+  if (match.realtime && !match.ready(PLAYER)) { match.ability(); return; }
   if (humanTurn()) { drag = { x: e.clientX, y: e.clientY }; keyAim = null; view.manual = 0; }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -473,7 +477,11 @@ canvas.addEventListener('pointermove', (e) => {
 const up = () => {
   pan = null;
   if (build?.moving) { build.moving = false; match.world.release(); }
-  if (drag) { drag = null; if (view.aim && humanTurn()) shoot(); else view.aim = null; }
+  if (drag) {
+    drag = null;
+    if (view.aim && humanTurn()) shoot();
+    else { view.aim = null; if (match.realtime) match.ability(); } // a plain tap
+  }
 };
 canvas.addEventListener('pointerup', up);
 canvas.addEventListener('pointercancel', () => { pan = null; cancelAim(); });
@@ -506,6 +514,7 @@ addEventListener('keydown', (e) => {
     e.preventDefault();
     if (match.phase === 'flight' && !match.sides[match.turn].gunner) match.ability();
     else if (humanTurn() && view.aim) shoot();
+    else if (match.realtime) match.ability();
   }
   if (k.startsWith('Arrow') && humanTurn()) {
     e.preventDefault();

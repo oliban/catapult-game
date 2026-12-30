@@ -1,0 +1,16 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const page = await browser.newPage({ viewport: { width: 1440, height: 850 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.stack));
+await page.goto('http://localhost:5188');
+await page.waitForFunction(() => window.__kf);
+await page.evaluate(() => { Object.assign(window.__kf.duel, { pace: 'blitz', fortify: false }); window.__kf.playDuel(false); });
+const wait = (ms) => page.waitForTimeout(ms);
+const pull = async () => { await page.mouse.move(600, 420); await page.mouse.down(); await page.mouse.move(420, 590, { steps: 5 }); await page.mouse.up(); };
+await wait(4300); await pull(); await wait(900); await page.screenshot({ path: 'shots/b1.png' });
+await wait(1500); await page.mouse.click(700, 400); await wait(2500); await page.mouse.move(600, 420); await page.mouse.down(); await page.mouse.move(440, 570, { steps: 5 }); await wait(2000); await page.screenshot({ path: 'shots/b2.png' });
+await page.mouse.up(); await wait(500);
+console.log(await page.evaluate(() => { const m = window.__kf.match; return { mine: m.sides[-1].shots, his: m.sides[1].shots, phase: m.phase }; }));
+console.log(errors.join('\n') || 'no errors');
+await browser.close();
