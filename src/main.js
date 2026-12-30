@@ -2,6 +2,7 @@ import { initPhysics } from './sim/world.js';
 import { DT, MIN_SPEED, MAX_SPEED, AMMO } from './sim/defs.js';
 import { Match, campaignConfig, PLAYER, FOE } from './game/match.js';
 import { LEVELS } from './game/levels.js';
+import { campaignMap } from './ui/map.js';
 import { View } from './game/view.js';
 import { conquestConfig } from './game/conquest.js';
 import { PIECES, placement, fortifyFor } from './game/build.js';
@@ -129,13 +130,16 @@ function howTo() {
 
 function levelSelect() {
   const got = load();
+  const open = (i) => i === 0 || got[LEVELS[i].id] > 0 || got[LEVELS[i - 1].id] > 0; // won levels stay open when new ones are added
+  const pick = (i) => { unlockAudio(); sfx.click(); playLevel(i); };
+  const total = LEVELS.reduce((n, lv) => n + (got[lv.id] || 0), 0);
+  // small screens get a plain list, where the names stay readable
+  const list = () => el('div', { class: 'levels' }, LEVELS.map((lv, i) => el('button', { class: 'panel card', disabled: !open(i), onclick: () => pick(i) },
+    el('div', { class: 'num' }, open(i) ? String(i + 1) : '🔒'), el('div', { class: 'name' }, lv.name), stars(got[lv.id] || 0))));
   page('shade',
     el('h2', {}, 'Campaign'),
-    el('div', { class: 'levels' }, LEVELS.map((lv, i) => {
-      const open = i === 0 || got[lv.id] > 0 || got[LEVELS[i - 1].id] > 0; // won levels stay open when new ones are added
-      return el('button', { class: 'panel card', disabled: !open, onclick: () => { unlockAudio(); sfx.click(); playLevel(i); } },
-        el('div', { class: 'num' }, open ? String(i + 1) : '🔒'), el('div', { class: 'name' }, lv.name), stars(got[lv.id] || 0));
-    })),
+    el('div', { class: 'tagline' }, `★ ${total} of ${LEVELS.length * 3}`),
+    innerWidth >= 760 && innerHeight >= 560 ? campaignMap(LEVELS, got, open, el, pick) : list(),
     button('Back', mainMenu, 'ghost'),
   );
 }
