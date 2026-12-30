@@ -49,7 +49,7 @@ function start(cfg) {
   if (cfg.mode !== 'sandbox' && cfg.mode !== 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS[cfg.ai || 'medium'], cfg.aiDelay ?? 6));
   if (cfg.mode === 'attract') gunners.push(new Gunner(sim, -1, AI_LEVELS.medium, 1.5));
   else if (cfg.mode !== 'sandbox') { gunners.push(new Gunner(sim, -1, AI_LEVELS.hard, 0.5, true)); if (cfg.mode === 'versus') gunners.push(new Gunner(sim, 1, AI_LEVELS.hard, 0.5, true)); } // squires reload for human players
-  particles = []; trail = []; texts = []; fires = []; scorch = []; shot = null; slowT = 0; paused = false; winner = 0;
+  particles = []; trail = []; texts = []; fires = []; scorch = []; rec = []; scene = null; shot = null; slowT = 0; paused = false; winner = 0;
   stats = { t: 0, shots: 0, hits: 0 }; supplyT = { '-1': 6, 1: 6, keg: 28 };
   spawnFolk();
   blocks0 = {}; for (const s of [-1, 1]) blocks0[s] = sim.objects.filter((o) => o.kind === 'block' && Math.sign(o.x) === s).length;
@@ -161,6 +161,7 @@ let hover = null;
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   initAudio();
+  if (phase === 'replay') { scene = null; finish(); return; }
   if (G.mode === 'attract' || paused) return;
   canvas.setPointerCapture(e.pointerId);
   mouse.x = e.clientX; mouse.y = e.clientY;
@@ -525,9 +526,9 @@ function handleEvents() {
       for (let i = 0; i < 3; i++) part('crown', ev.x, ev.y + 0.7, rnd(2, -2), rnd(9, 6), { decay: 0.25, size: 0.3, g: 15 });
       if (G.mode === 'sandbox') { banner(`The ${TEAM[ev.side].name} king has fallen!`, 2500); continue; }
       if (phase === 'play' || G.mode === 'attract') {
-        winner = -ev.side; endT = 3.6; slowT = 1.6; shot = null;
+        winner = -ev.side; endT = 2.4; slowT = 1.3; shot = null;
         if (G.mode === 'attract') { attractT = 5; continue; }
-        phase = 'ending'; endDrag();
+        phase = 'ending'; endDrag(); tut = -1; hintTimer = 0; $('hint').classList.remove('on'); $('tools').classList.add('hide');
         banner(winner === ME ? 'The red king has fallen!' : 'Your king has fallen!', 3000);
         if (winner === ME) fx('confetti', ev.x, ev.y);
       }
@@ -592,6 +593,7 @@ function drawSky() {
 
 const TORCH = [2.0, 13.75], CASTLE = 0.78;
 let fires = [], scorch = [], hitStop = 0, quipT = 0, blocks0 = {};
+let rec = [], scene = null, replayI = 0, replayHit = -1; // the last few seconds, kept for the replay of the deciding blow
 const sprites = {};
 function glowSprite(col) { // soft round light, drawn once per colour and reused
   if (sprites[col]) return sprites[col];
@@ -769,7 +771,7 @@ function drawAxles() {
 }
 function drawShadows() {
   ctx.fillStyle = 'rgba(0,0,0,.22)';
-  for (const o of sim.objects) {
+  for (const o of scene || sim.objects) {
     if (Math.abs(o.x) < gap / 2 || o.y > 14 || o.y < 0) continue;
     const r = (o.k.r || o.k.hx) * (1 + o.y * 0.06);
     ctx.globalAlpha = clamp(1 - o.y / 14, 0, 1);
@@ -903,9 +905,10 @@ function drawOverlay() { // screen space: numbers, king health, weather, vignett
   }
   if (flash > 0.01) { ctx.fillStyle = `rgba(255,240,210,${flash})`; ctx.fillRect(0, 0, W, H); }
   const v = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.45, W / 2, H / 2, Math.max(W, H) * 0.75);
-  v.addColorStop(0, 'rgba(10,6,2,0)'); v.addColorStop(1, `rgba(10,6,2,${slowT > 0 || phase === 'ending' ? 0.7 : 0.42})`);
+  v.addColorStop(0, 'rgba(10,6,2,0)'); v.addColorStop(1, `rgba(10,6,2,${slowT > 0 || phase === 'ending' || phase === 'replay' ? 0.7 : 0.42})`);
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
-  if (phase === 'ending' || phase === 'intro') { const b = H * 0.09 * (phase === 'intro' ? clamp(introT, 0, 1) : clamp(3.6 - endT, 0, 1)); ctx.fillStyle = '#0b0705'; ctx.fillRect(0, 0, W, b); ctx.fillRect(0, H - b, W, b); }
+  if (phase === 'replay') { ctx.fillStyle = Math.sin(now * 6) > 0 ? '#ff5a4a' : 'rgba(255,90,74,.35)'; ctx.beginPath(); ctx.arc(34, H * 0.09 + 26, 7, 0, 7); ctx.fill(); ctx.fillStyle = '#fff3cf'; ctx.font = 'bold 18px Georgia, serif'; ctx.textAlign = 'left'; ctx.fillText('REPLAY', 48, H * 0.09 + 32); ctx.textAlign = 'center'; }
+  if (phase === 'ending' || phase === 'intro' || phase === 'replay') { const b = H * 0.09 * (phase === 'intro' ? clamp(introT, 0, 1) : phase === 'replay' ? 1 : clamp(2.4 - endT, 0, 1)); ctx.fillStyle = '#0b0705'; ctx.fillRect(0, 0, W, b); ctx.fillRect(0, H - b, W, b); }
 }
 
 // ---------- main loop ----------
@@ -933,7 +936,7 @@ function update(dt) {
   const live = phase === 'play' || (G.mode === 'attract' && !winner);
   if (live) for (const g of gunners) g.update(dt * ts);
   if (live && G.mode !== 'sandbox') supply(dt * ts);
-  if (hitStop > 0) hitStop -= dt; else acc += dt * ts;
+  if (hitStop > 0) hitStop -= dt; else if (phase !== 'replay') acc += dt * ts;
   for (let n = 0; acc >= DT && n < 8; n++, acc -= DT) sim.step();
   for (const f of fires) { // lingering fire where a keg went off
     f.t -= dt * ts; const k = clamp(f.t / 7, 0, 1);
@@ -954,7 +957,22 @@ function update(dt) {
     banner(`<span style="color:${ME < 0 ? '#9cc0ff' : '#ff9d94'}">${ME < 0 ? 'Blue' : 'Red'}'s turn</span>`, 900); sfx('horn', { power: 0.3, rate: ME < 0 ? 1 : 1.2 });
   }
   if (phase === 'intro' && (introT -= dt) <= 0) { phase = 'play'; sfx('horn'); banner('Fight!', 900); if (tut < 0) hint(G.mode === 'versus' ? `Blue starts. You have <b>${TURN} seconds</b> each turn, then the mouse passes to the other king.` : G.noArc ? 'Fog! Only the start of your aim line shows. Watch where each shot lands and adjust.' : 'Your squire loads the cradle. Lift a boulder high over the short end of the arm and let go. <b>F</b> fits the view, scroll zooms.', 9); }
-  if (phase === 'ending' && (endT -= dt) <= 0) finish();
+  if ((phase === 'play' || phase === 'ending') && frame % 2 === 0 && G.mode !== 'sandbox') {
+    rec.push(sim.objects.map((o) => ({ kind: o.kind, k: o.k, x: o.x, y: o.y, angle: o.angle, seed: o.seed, dmg: o.dmg, side: o.side, hp: o.hp, maxHp: o.maxHp, dead: o.dead, hurtT: o.hurtT, cup: o.cup, flying: o.flying })));
+    if (rec.length > 170) rec.shift();
+  }
+  if (phase === 'ending' && (endT -= dt) <= 0) {
+    replayHit = rec.findIndex((f) => f.some((o) => o.kind === 'king' && o.side === -winner && o.dead));
+    if (replayHit < 20 || rec.length < 60) finish();
+    else { phase = 'replay'; replayI = Math.max(0, replayHit - 75); particles = []; trail = []; texts = []; slowT = 0; banner('<small>Replay</small>', 1200); sfx('whoosh', { power: 0.4, rate: 0.7 }); }
+  }
+  if (phase === 'replay') {
+    const before = replayI; replayI += dt * 30 * (Math.abs(replayI - replayHit) < 14 ? 0.3 : 0.75);
+    scene = rec[Math.min(rec.length - 1, Math.floor(replayI))];
+    if (before < replayHit && replayI >= replayHit) { const k = scene.find((o) => o.kind === 'king' && o.side === -winner); if (k) { burst(k.x, k.y + 0.5, 16, 'star', 5); for (let i = 0; i < 3; i++) part('crown', k.x, k.y + 0.7, rnd(2, -2), rnd(9, 6), { decay: 0.25, size: 0.3, g: 15 }); fx('dust', k.x, k.y, 6); } shake = 0.5; sfx('hurt', { power: 1 }); sfx('thud', { power: 1 }); }
+    for (const o of scene) if (o.flying && frame % 2 === 0) trail.push({ x: o.x, y: o.y, life: 1, keg: o.kind === 'keg' });
+    if (replayI >= rec.length - 1 || replayI > replayHit + 45) { scene = null; finish(); }
+  }
   if (G.mode === 'attract' && (winner ? (attractT -= dt) <= 0 : (attractT += dt) > 150)) attract();
   if (P.rain) { bolt = Math.max(0, bolt - dt * 3); if (Math.random() < dt * 0.12) { bolt = 1; setTimeout(() => sfx('boom', { power: 0.35, rate: 0.6 }), 400 + Math.random() * 900); } }
 
@@ -962,6 +980,10 @@ function update(dt) {
   const tgt = { ...view };
   const k = winner && sim.kings[-winner];
   if (phase === 'intro') { const f = clamp(introT / 3.4, 0, 1), e = f * f * (3 - 2 * f); tgt.x = view.x + (gap / 2 + 15 - view.x) * e; tgt.z = view.z * (1 + 1.2 * e); tgt.y = view.y + (4 - view.y) * e; cam.x = tgt.x; cam.y = tgt.y; cam.z = tgt.z; }
+  else if (phase === 'replay' && scene) {
+    const kk = scene.find((o) => o.kind === 'king' && o.side === -winner), fl = kk && scene.filter((o) => o.flying && Math.abs(o.x - kk.x) < 16 && (o.x - kk.x) * winner > -1).sort((a, b) => Math.abs(a.x - kk.x) - Math.abs(b.x - kk.x))[0];
+    if (kk) { const cx = fl && replayI < replayHit ? (kk.x * 0.45 + fl.x * 0.55) : kk.x, cy = fl && replayI < replayHit ? (kk.y + fl.y) / 2 : kk.y; tgt.x = cx; tgt.y = cy + 1.5; tgt.z = fitZ() * (fl && replayI < replayHit ? 1.7 : 2.5); }
+  }
   else if ((phase === 'ending' || (G.mode === 'attract' && winner)) && k && !k.gone) { tgt.x = k.x; tgt.y = k.y + 1.5; tgt.z = fitZ() * 2.6; }
   else if (shot && mouse.mode !== 'obj') {
     if (shot.flying && !shot.gone) { shotT = now; shotAt = { x: shot.x + shot.vx * 0.3, y: shot.y, far: Math.abs(shot.x) < gap / 2 + 3 || Math.sign(shot.x) !== shot.from } ; }
@@ -1002,15 +1024,15 @@ function render() {
   drawFolk();
   drawShadows();
   drawTrail();
-  const held = Object.values(sim.hands).filter(Boolean).map((h) => h.obj);
-  for (const o of sim.objects) if (!held.includes(o)) drawObject(o, false);
+  const held = scene ? [] : Object.values(sim.hands).filter(Boolean).map((h) => h.obj);
+  for (const o of scene || sim.objects) if (!held.includes(o)) drawObject(o, false);
   drawAxles();
   for (const o of held) if (!o.gone) drawObject(o, true);
   if (hover && !hover.gone && !mouse.mode && !sim.held(hover)) { ctx.strokeStyle = 'rgba(255,245,170,.95)'; ctx.lineWidth = 0.07; ctx.beginPath(); ctx.arc(hover.x, hover.y, (hover.k.r || Math.hypot(hover.k.hx, hover.k.hy)) + 0.14, 0, 7); ctx.stroke(); }
   drawParticles();
   if (P.amb) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = P.amb; ctx.fillRect(cam.x - W / cam.z, cam.y - H / cam.z, (2 * W) / cam.z, (2 * H) / cam.z); ctx.globalCompositeOperation = 'source-over'; }
   drawLights();
-  drawHands();
+  if (!scene) drawHands();
   drawGuides();
   if (G.mode !== 'sandbox') drawForeground();
   drawOverlay();
