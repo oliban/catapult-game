@@ -671,6 +671,14 @@ function handleEvents() {
       if (dmg >= 1) float('-' + Math.min(dmg, 999), ev.x, ev.y + 1.2, ev.side === ME ? '#ff6a5a' : '#ffd34d', dmg >= 20 ? 1.6 : 1.15);
       sfx('hurt', { ...p, power: clamp(ev.power / 60, 0.3, 1) });
       if (phase === 'play' && G.mode !== 'sandbox') {
+        if (ev.side !== ME && ev.power >= 8 && stats.hitShot !== stats.shots) { // one hit per shot counts towards a streak
+          stats.streak = stats.hitShot === stats.shots - 1 ? (stats.streak || 1) + 1 : 1; stats.hitShot = stats.shots;
+          if (stats.streak >= 2) {
+            float(`${stats.streak} in a row!`, ev.x, ev.y + 3.4, '#8be2ff', 1.2); sfx('star', { rate: 0.9 + stats.streak * 0.12 });
+            const a = ammo[ME];
+            if (a && stats.streak % 3 === 0) { const t = ['triple', 'keg', 'fire'][Math.floor(rnd(3))]; a.n[t]++; ammoUi(); banner('Hat-trick! Bonus shot', 1300); sfx('cheer', { power: 0.5 }); }
+          }
+        }
         if (ev.side !== ME) { stats.hits++; if (dmg >= 26) { banner('Direct hit!', 1200); sfx('cheer', { power: 0.5 }); } }
         if (ev.power > 22) { slowT = Math.max(slowT, 0.5); hitStop = 0.07; }
         quip(ev.side, ev.power > 30 ? ['OOF!', 'My crown!', 'Guards! GUARDS!', 'That one hurt!'] : ['Ow!', 'Hey!', 'Rude!', 'Watch it!']);
@@ -1066,7 +1074,8 @@ function drawOverlay() { // screen space: numbers, king health, weather, vignett
       ctx.fillStyle = '#2a1a0c'; ctx.fillText(t.text, bx, q.y - 12); continue;
     }
     ctx.font = `bold ${px}px Georgia, serif`;
-    ctx.lineWidth = px * 0.22; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(t.text, p.x, p.y); ctx.fillStyle = t.color; ctx.fillText(t.text, p.x, p.y);
+    const hw = ctx.measureText(t.text).width / 2 + 8, tx = clamp(p.x, hw, Math.max(hw, W - hw)), ty = Math.max(p.y, 96); // keep words on the screen and clear of the HUD
+    ctx.lineWidth = px * 0.22; ctx.strokeStyle = '#2a1a0c'; ctx.strokeText(t.text, tx, ty); ctx.fillStyle = t.color; ctx.fillText(t.text, tx, ty);
   }
   ctx.globalAlpha = 1;
   if (!P.snow && !P.rain && !P.fog && !P.fireflies) { // petals by day, leaves and embers towards evening
