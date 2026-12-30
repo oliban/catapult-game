@@ -110,6 +110,59 @@ export const CASTLES = {
     b.king(16.5, y + 2.62);
     b.put('gold', 16.5, y + 5.04, 0.8, 0.8);
   },
+  // The king keeps watch from a platform on long legs. Cut one and see.
+  stilts(b) {
+    let y = b.stack('wood', 13, 0, 1, 0.5, 3.4);
+    b.stack('wood', 16, 0, 1, 0.5, 3.4);
+    b.put('wood', 14.5, y, 4.4, 0.45);
+    y += 0.45;
+    b.room('wood', 14.5, y, 3, 2.1);
+    b.king(14.5, y);
+    b.keg(14.5, 0);
+    b.stack('wood', 10, 0, 3, 1, 0.7);
+  },
+  // Two stone towers joined over a gate.
+  gatehouse(b) {
+    for (const d of [11.5, 18.5]) {
+      let y = b.stack('stone', d, 0, 3, 2, 0.8);
+      y = b.room('wood', d, y, 2.4, 1.8, 'stone');
+      b.battlements('stone', d, y, 2.4);
+    }
+    b.room('stone', 15, 0, 3.4, 2.3, 'wood');
+    b.king(15);
+    b.keg(15, 2.72);
+  },
+  // A long timber hall with powder in the loft.
+  longhall(b) {
+    for (const d of [10, 13.6, 17.2, 20.8]) b.room('wood', d, 0, 3.1, 2.2);
+    for (const d of [11.8, 15.4, 19]) b.room('wood', d, 2.62, 3.1, 1.9);
+    b.keg(11.8, 2.62);
+    b.keg(19, 2.62);
+    b.room('wood', 15.4, 4.94, 2.6, 1.6);
+    b.king(17.2);
+  },
+  // Blocks of ice stepped into a pyramid, a king sealed in its heart.
+  pyramid(b) {
+    for (const d of [10.4, 11.8, 18.2, 19.6]) b.stack('ice', d, 0, 1, 1.3, 1);
+    for (const d of [11.1, 18.9]) b.stack('ice', d, 1, 1, 1.3, 1);
+    b.stack('ice', 12.9, 0, 3, 0.8, 0.8);
+    b.stack('ice', 17.1, 0, 3, 0.8, 0.8);
+    b.put('ice', 15, 2.4, 5.2, 0.45);
+    b.king(15);
+    let y = b.room('ice', 15, 2.85, 3.6, 1.8);
+    y = b.room('ice', 15, y, 2.4, 1.6);
+    b.put('gold', 15, y, 0.9, 0.9);
+  },
+  // Thick stone on every side.
+  vault(b) {
+    b.stack('stone', 9, 0, 4, 1.5, 0.7);
+    for (const d of [13.4, 16.6]) b.stack('stone', d, 0, 4, 1, 0.7);
+    b.put('stone', 15, 2.8, 4.4, 0.8);
+    b.king(15);
+    b.stack('stone', 15, 3.6, 2, 2.4, 0.6);
+    b.tower('wood', 20.5, 2, 2.8);
+    b.keg(20.5, 5.24);
+  },
   // The default duel castle: a bit of everything.
   keep(b) {
     b.stack('stone', 9, 0, 3, 1.1, 0.7);

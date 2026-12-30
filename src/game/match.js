@@ -26,6 +26,7 @@ export class Match {
       };
     }
     cfg.build?.(this.world);
+    cfg.campaign?.extra?.(this.world);
     for (const [x, y, reward] of cfg.balloons || []) this.world.addBalloon(x, y, reward);
     this.world.settle(2);
     this.turn = PLAYER;
@@ -146,7 +147,7 @@ export class Match {
     if (this.phase === 'build') return;
     for (let i = before; i < w.events.length; i++) {
       const e = w.events[i];
-      if (e.type === 'break' && Math.sign(e.x) === FOE) this.score += e.score;
+      if (e.type === 'break' && e.x > -w.gap / 2) this.score += e.score;
       if (e.type === 'kingdown' && e.side === FOE) this.score += 5000;
       if (e.type === 'balloon') {
         const ammo = this.sides[e.side].ammo;

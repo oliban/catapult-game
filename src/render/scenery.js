@@ -354,7 +354,34 @@ export class Scenery {
     }
   }
 
+  // a rock slung on chains: clearly something you can shoot under
+  hanging(ctx, theme, o) {
+    const [hi, mid, low] = theme.rock;
+    const hw = o.w / 2, hh = o.h / 2, top = o.y + hh, bottom = o.y - hh;
+    ctx.strokeStyle = '#2b2628'; ctx.lineWidth = 0.28; ctx.setLineDash([0.55, 0.22]);
+    for (const k of [-0.7, 0.7]) { ctx.beginPath(); ctx.moveTo(o.x + k * hw, top - 0.3); ctx.lineTo(o.x + k * hw * 2.2, top + 80); ctx.stroke(); }
+    ctx.setLineDash([]);
+    const gr = ctx.createLinearGradient(o.x - hw, top, o.x + hw, bottom);
+    gr.addColorStop(0, hi); gr.addColorStop(0.5, mid); gr.addColorStop(1, low);
+    ctx.fillStyle = gr; ctx.strokeStyle = 'rgba(15,8,12,.8)'; ctx.lineWidth = 0.16;
+    ctx.beginPath();
+    ctx.moveTo(o.x - hw, top);
+    ctx.lineTo(o.x + hw, top);
+    ctx.lineTo(o.x + hw + 0.3, o.y);
+    ctx.lineTo(o.x + hw * 0.96, bottom);
+    for (let i = 1; i < 6; i++) ctx.lineTo(o.x + hw - (i / 6) * o.w, bottom + (i % 2 ? 0.05 : 0.4));
+    ctx.lineTo(o.x - hw * 0.96, bottom);
+    ctx.lineTo(o.x - hw - 0.3, o.y);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(15,8,12,.35)';
+    for (let y = bottom + 1.6; y < top; y += 2) { ctx.beginPath(); ctx.moveTo(o.x - hw, y); ctx.lineTo(o.x, y + hash(y) - 0.5); ctx.lineTo(o.x + hw, y + hash(y + 3) - 0.5); ctx.stroke(); }
+    ctx.fillStyle = '#4b4650';
+    ctx.fillRect(o.x - hw - 0.35, o.y - 0.3, o.w + 0.7, 0.6);
+    for (let x = -hw; x <= hw; x += 1.4) { ctx.fillStyle = '#8a8490'; ctx.beginPath(); ctx.arc(o.x + x, o.y, 0.14, 0, TAU); ctx.fill(); }
+  }
+
   pillar(ctx, theme, o) {
+    if (o.y - o.h / 2 > 2) return this.hanging(ctx, theme, o);
     const [hi, mid, low] = theme.rock;
     const top = o.y + o.h / 2, bottom = -GORGE_DEPTH - 20, hw = o.w / 2;
     const gr = ctx.createLinearGradient(o.x - hw, 0, o.x + hw, 0);

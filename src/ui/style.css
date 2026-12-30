@@ -31,12 +31,13 @@ h1, h2, h3, .btn, .title, #banner, .chip { font-family: Cinzel, Georgia, serif; 
 .tagline { font-size: clamp(15px, 2vw, 21px); font-style: italic; text-shadow: 0 2px 8px #000; margin-top: -8px; margin-bottom: 8px; }
 h2 { font-size: clamp(28px, 4vw, 44px); color: #ffd978; text-shadow: 0 3px 0 #3a1c06, 0 6px 20px rgba(0,0,0,.6); }
 .panel { background: linear-gradient(rgba(46,28,44,.92), rgba(24,14,30,.94)); border: 2px solid #b98a45; border-radius: 16px; padding: 22px 28px; box-shadow: 0 14px 44px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,220,150,.18); }
-.levels { display: grid; grid-template-columns: repeat(4, minmax(150px, 200px)); gap: 14px; }
-@media (max-width: 760px) { .levels { grid-template-columns: repeat(2, minmax(130px, 1fr)); } }
+.levels { display: grid; grid-template-columns: repeat(5, minmax(130px, 176px)); gap: 12px; }
+@media (max-width: 900px) { .levels { grid-template-columns: repeat(3, minmax(120px, 1fr)); } }
+@media (max-width: 560px) { .levels { grid-template-columns: repeat(2, minmax(130px, 1fr)); } }
 .card { cursor: pointer; text-align: center; padding: 16px 10px; color: #fbeed0; font: inherit; transition: transform .12s, border-color .12s; }
 .card:hover:not(:disabled) { transform: translateY(-4px); border-color: #ffd978; }
 .card:disabled { opacity: .45; cursor: default; filter: grayscale(.8); }
-.card .num { font-family: Cinzel, serif; font-size: 30px; color: #ffd978; }
+.card .num { font-family: Cinzel, serif; font-size: 26px; color: #ffd978; }
 .card .name { font-size: 15px; min-height: 40px; display: flex; align-items: center; justify-content: center; }
 .stars { font-size: 20px; letter-spacing: 3px; color: #ffd23f; }
 .stars i { font-style: normal; color: rgba(255,255,255,.2); }

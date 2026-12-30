@@ -89,7 +89,7 @@ function mainMenu() {
   startMusic('calm');
   page('',
     el('div', { class: 'title' }, 'KINGFALL'),
-    el('div', { class: 'tagline' }, 'Two kings. One gorge. A great many boulders.'),
+    el('div', { class: 'tagline' }, 'Draw back. Let fly. Bring down a crown.'),
     button('Campaign', levelSelect, 'big'),
     button('Conquest', () => startConquest(), 'big'),
     button('Duel the computer', () => duelSetup(false), 'big'),
