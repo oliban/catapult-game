@@ -83,3 +83,21 @@ h2 { font-size: clamp(28px, 4vw, 44px); color: #ffd978; text-shadow: 0 3px 0 #3a
 .palette .btn.on { background: linear-gradient(#fff3c4, #ffc93e); color: #2a1608; }
 .palette .budget { font-family: Cinzel, serif; font-size: 18px; color: #ffd978; padding: 0 10px; }
 .palette button { pointer-events: auto; }
+
+/* short screens: phones held sideways */
+@media (max-height: 520px) {
+  .page { gap: 8px; padding: 10px; }
+  .title { font-size: 54px; }
+  .tagline { display: none; }
+  .btn.big { font-size: 15px; padding: 7px 18px; min-width: 220px; }
+  h2 { font-size: 24px; }
+  .panel { padding: 10px 14px; }
+  .label { margin: 4px 0 2px; }
+  .side .who { font-size: 11px; }
+  .mid .lv { font-size: 13px; }
+  .tip { top: 78px; font-size: 12px; }
+  .ammo { width: 56px; }
+  .ammo img { width: 28px; height: 28px; }
+  .ammo span { font-size: 9px; }
+  .tools .btn { padding: 2px 10px; }
+}
