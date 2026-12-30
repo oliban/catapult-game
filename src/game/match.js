@@ -3,6 +3,7 @@ import { World } from '../sim/world.js';
 import { builder, CASTLES } from '../sim/castles.js';
 import { Gunner } from '../sim/ai.js';
 import { DT, MAX_SPEED } from '../sim/defs.js';
+import { LEVELS } from './levels.js';
 
 export const PLAYER = -1, FOE = 1;
 export const RELOAD = 4.5; // seconds between your shots in a real-time battle
@@ -25,6 +26,7 @@ export class Match {
         skill: c.ai,
       };
     }
+    this.world.armor = { [FOE]: cfg.armor || 1 };
     cfg.build?.(this.world);
     cfg.campaign?.extra?.(this.world);
     for (const [x, y, reward] of cfg.balloons || []) this.world.addBalloon(x, y, reward);
@@ -129,9 +131,9 @@ export class Match {
   _end(winner) {
     this.phase = 'over';
     this.winner = winner;
+    this.world.decided = true; // nothing that happens now can take the other king too
     this.world.events.push({ type: 'over', winner });
   }
-    this.world.decided = true; // nothing that happens now can take the other king too
 
   _checkKings() {
     if (this.phase === 'over' || this.cfg.endless) return;
@@ -190,13 +192,37 @@ export class Match {
   dispose() { this.world.dispose(); }
 }
 
-export function campaignConfig(lv) {
+// How hard the campaign hits back. A Squire is only shot at where the story calls for it.
+export const RANKS = {
+  squire: { name: 'Squire', ammo: 1 },
+  knight: { name: 'Knight', ammo: 0.75, bonus: 0, armor: 1.7 },
+  warlord: { name: 'Warlord', ammo: 0.65, bonus: 0.18, armor: 2.2 },
+};
+
+// seconds of flight the aiming arc shows
+function arcFor(index, rank) {
+  if (rank === 'squire' || index < 2) return 1.15;
+  if (rank === 'warlord') return index < 8 ? 0.5 : 0.35;
+  return index < 8 ? 0.75 : 0.55;
+}
+
+export function campaignConfig(lv, rank = 'knight') {
+  const r = RANKS[rank] || RANKS.knight, index = LEVELS.findIndex((l) => l.id === lv.id);
+  const ammo = Object.fromEntries(Object.entries(lv.ammo).map(([k, n]) => [k, Math.max(1, Math.round(n * (index < 2 ? 1 : r.ammo)))]));
+  // from the fourth siege on, anyone above a squire is shot back at
+  let enemy = lv.enemy;
+  if (rank !== 'squire' && lv.foe != null) {
+    const extra = index >= 11 ? { cluster: 2, bomb: 1 } : index >= 7 ? { fire: 2 } : {};
+    enemy = { skill: Math.min(0.85, lv.foe + r.bonus), ammo: { stone: 99, ...extra } };
+  }
   return {
     gap: lv.gap,
     heights: lv.heights,
     obstacles: lv.obstacles,
     balloons: lv.balloons,
     wind: lv.wind || 0,
+    arc: arcFor(index, rank),
+    armor: index < 2 ? 1 : r.armor ? r.armor * (lv.helm || 1) : 1, // the enemy king wears a better helm
     campaign: lv,
     sides: {
       '-1': { castle: enemy ? lv.home || 'keep' : null, ammo },

@@ -21,3 +21,5 @@ npm test         # headless physics and rules tests
 `node tools/serve-releases.mjs` serves them at http://localhost:5200/vN/.
 
 When a king falls, the deciding blow is replayed in slow motion before the verdict (click, Space or Esc to skip).
+
+The campaign has three ranks, chosen on the map. **Knight** (default): the enemy shoots back from the fourth siege on, his king wears a helm that takes more killing, ammunition is tighter and the aiming arc shortens. **Warlord** is harder again; **Squire** is the gentle version.

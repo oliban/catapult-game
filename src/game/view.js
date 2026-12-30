@@ -510,11 +510,12 @@ export class View {
     let x = p.x, y = p.y, vx = a.vx, vy = a.vy, travelled = 0, t = 0;
     const phase = (this.now * 2.5) % 1;
     let next = phase * 0.09;
-    while (t < 1.15) {
+    const reach = this.match.cfg.arc || 1.15;
+    while (t < reach) {
       vx += w.wind * DT; x += vx * DT; y += vy * DT; vy -= GRAVITY * DT; t += DT;
       if (t >= next) {
         next += 0.09;
-        const fade = 1 - t / 1.15;
+        const fade = 1 - t / reach;
         ctx.fillStyle = `rgba(255,255,255,${fade * 0.95})`;
         ctx.strokeStyle = `rgba(20,10,20,${fade * 0.6})`; ctx.lineWidth = 0.06;
         ctx.beginPath(); ctx.arc(x, y, 0.1 + fade * 0.14, 0, TAU); ctx.fill(); ctx.stroke();

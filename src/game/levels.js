@@ -1,4 +1,4 @@
-// The campaign. `ammo` is what you get; `par` is the most shots that still earns 3 and 2 stars.
+// The campaign. `foe` is how well the enemy shoots (Knight rank); `ammo` is what you get (before rank cuts); `par` is the most shots that still earns 3 and 2 stars.
 export const LEVELS = [
   {
     id: 'first-light', name: 'First Light', theme: 'dawn', gap: 20, castle: 'shack', par: [2, 4],
@@ -16,39 +16,39 @@ export const LEVELS = [
     tip: 'Powder kegs explode. Fire pots set wood alight: press 1-5 to switch ammunition.',
   },
   {
-    id: 'stilts', name: 'The Stilt House', theme: 'noon', gap: 27, castle: 'stilts', par: [2, 4],
+    id: 'stilts', helm: 1.5, foe: 0.1, name: 'The Stilt House', theme: 'noon', gap: 27, castle: 'stilts', par: [2, 4],
     ammo: { stone: 5, cluster: 2 },
     tip: 'A tall house stands on thin legs.',
   },
   {
-    id: 'ice', balloons: [[-5, 16, 'iron']], name: 'Frostspire', theme: 'snow', gap: 30, heights: [0, -3], castle: 'icespire', par: [2, 3],
+    id: 'ice', helm: 1.5, foe: 0.14, balloons: [[-5, 16, 'iron']], name: 'Frostspire', theme: 'snow', gap: 30, heights: [0, -3], castle: 'icespire', par: [2, 3],
     ammo: { stone: 3, cluster: 3 },
     tip: 'Ice shatters easily. Split a cluster shot just before it arrives.',
   },
   {
-    id: 'hanging', name: 'The Hanging Stone', theme: 'dusk', gap: 29, castle: 'gatehouse', par: [2, 4],
+    id: 'hanging', foe: 0.18, name: 'The Hanging Stone', theme: 'dusk', gap: 29, castle: 'gatehouse', par: [2, 4],
     obstacles: [{ x: -1, y: 23, w: 10, h: 9 }], balloons: [[6, 9, 'bomb']],
     ammo: { stone: 6, iron: 2, bomb: 1 },
     tip: 'The rock above the gorge stops high lobs. Shoot flat and hard.',
   },
   {
-    id: 'twins', balloons: [[0, 18, 'bomb'], [8, 12, 'cluster']], name: 'The Twin Kings', theme: 'storm', gap: 32, wind: 2.2, castle: 'twins', par: [2, 4],
+    id: 'twins', foe: 0.2, balloons: [[0, 18, 'bomb'], [8, 12, 'cluster']], name: 'The Twin Kings', theme: 'storm', gap: 32, wind: 2.2, castle: 'twins', par: [2, 4],
     ammo: { stone: 3, cluster: 2, bomb: 2 },
     tip: 'Both kings must fall. Mind the wind.',
   },
   {
-    id: 'burning', name: 'The Long Hall', theme: 'night', gap: 30, castle: 'longhall', par: [2, 3],
+    id: 'burning', foe: 0.24, name: 'The Long Hall', theme: 'night', gap: 30, castle: 'longhall', par: [2, 3],
     ammo: { fire: 4, stone: 2 },
     tip: 'Timber and powder. Burn it down.',
   },
   {
-    id: 'return-fire', balloons: [[0, 19, 'iron']], name: 'Return Fire', theme: 'night', gap: 28, castle: 'keep', par: [3, 5],
+    id: 'return-fire', foe: 0.28, balloons: [[0, 19, 'iron']], name: 'Return Fire', theme: 'night', gap: 28, castle: 'keep', par: [3, 5],
     ammo: { stone: 8, cluster: 2, fire: 2, bomb: 1 },
     enemy: { castle: 'keep', skill: 0.22, ammo: { stone: 99 } },
-    tip: 'This one shoots back. Your castle and your king stand behind you.',
+    tip: 'A sharper gunner holds this keep. Do not waste a shot.',
   },
   {
-    id: 'islet', name: 'The Islet', theme: 'sunset', gap: 44, castle: null, par: [2, 4],
+    id: 'islet', helm: 1.5, foe: 0.3, name: 'The Islet', theme: 'sunset', gap: 44, castle: null, par: [2, 4],
     obstacles: [{ x: 0, y: -19, w: 12, h: 38 }], balloons: [[-12, 15, 'cluster']],
     ammo: { stone: 6, cluster: 2, fire: 1 },
     tip: 'The pretender fortified a rock in the middle of the gorge. Mind your strength: too far is as bad as too short.',
@@ -62,25 +62,25 @@ export const LEVELS = [
     },
   },
   {
-    id: 'pillar', balloons: [[-9, 17, 'iron']], name: "The Giant's Tooth", theme: 'dusk', gap: 36, heights: [0, 2], castle: 'bastion', par: [3, 5],
+    id: 'pillar', foe: 0.34, balloons: [[-9, 17, 'iron']], name: "The Giant's Tooth", theme: 'dusk', gap: 36, heights: [0, 2], castle: 'bastion', par: [3, 5],
     obstacles: [{ x: 0, y: -16, w: 7, h: 48 }],
     ammo: { stone: 4, iron: 3, bomb: 2, fire: 1 },
     tip: 'Iron comets dash through stone. Click to light the rocket.',
   },
   {
-    id: 'pyramid', name: 'The Glass Pyramid', theme: 'snow', gap: 34, heights: [2, -2], wind: 1.4, castle: 'pyramid', par: [2, 4],
+    id: 'pyramid', foe: 0.38, name: 'The Glass Pyramid', theme: 'snow', gap: 34, heights: [2, -2], wind: 1.4, castle: 'pyramid', par: [2, 4],
     balloons: [[0, 18, 'iron']],
     ammo: { stone: 5, cluster: 3, iron: 1 },
     tip: 'All that glitters breaks.',
   },
   {
-    id: 'vault', name: 'The Stone Vault', theme: 'storm', gap: 32, wind: -2.4, castle: 'vault', par: [3, 5],
+    id: 'vault', foe: 0.42, name: 'The Stone Vault', theme: 'storm', gap: 32, wind: -2.4, castle: 'vault', par: [3, 5],
     balloons: [[5, 17, 'iron']],
     ammo: { stone: 5, iron: 3, bomb: 3 },
     tip: 'Thick walls. Slam from above, or blow the door in.',
   },
   {
-    id: 'marshal', name: "The Marshal's Challenge", theme: 'dawn', gap: 34, heights: [1, 1], castle: 'gatehouse', par: [4, 6],
+    id: 'marshal', foe: 0.48, name: "The Marshal's Challenge", theme: 'dawn', gap: 34, heights: [1, 1], castle: 'gatehouse', par: [4, 6],
     obstacles: [{ x: 0, y: -18, w: 5, h: 44 }], balloons: [[0, 17, 'bomb']],
     ammo: { stone: 10, cluster: 2, bomb: 2, iron: 2 },
     enemy: { castle: 'outpost', skill: 0.27, ammo: { stone: 99, fire: 2 } },
@@ -88,7 +88,7 @@ export const LEVELS = [
     tip: 'The last guardian of the crown. He shoots back.',
   },
   {
-    id: 'crown', balloons: [[-8, 18, 'bomb'], [9, 23, 'iron']], name: 'The Last Crown', theme: 'night', gap: 38, heights: [0, 3], wind: -1.6, castle: 'citadel', par: [4, 6],
+    id: 'crown', foe: 0.56, balloons: [[-8, 18, 'bomb'], [9, 23, 'iron']], name: 'The Last Crown', theme: 'night', gap: 38, heights: [0, 3], wind: -1.6, castle: 'citadel', par: [4, 6],
     ammo: { stone: 8, cluster: 3, fire: 2, bomb: 2, iron: 2 },
     enemy: { castle: 'bastion', skill: 0.34, ammo: { stone: 99, cluster: 2, bomb: 1 } },
     home: 'keep',

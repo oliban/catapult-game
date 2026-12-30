@@ -1,6 +1,6 @@
 import { initPhysics } from './sim/world.js';
 import { DT, MIN_SPEED, MAX_SPEED, AMMO } from './sim/defs.js';
-import { Match, campaignConfig, PLAYER, FOE } from './game/match.js';
+import { Match, campaignConfig, RANKS, PLAYER, FOE } from './game/match.js';
 import { LEVELS } from './game/levels.js';
 import { campaignMap } from './ui/map.js';
 import { View } from './game/view.js';
@@ -25,6 +25,7 @@ const duel = { skill: 0.5, field: 'noon', castle: 'keep', fortify: true, pace: '
 
 // ---------- progress ----------
 const load = () => { try { return JSON.parse(localStorage.getItem('kingfall.stars')) || {}; } catch { return {}; } };
+const rank = () => (RANKS[localStorage.getItem('kingfall.rank')] ? localStorage.getItem('kingfall.rank') : 'knight');
 const saveStars = (id, n) => { const p = load(); p[id] = Math.max(n, p[id] || 0); localStorage.setItem('kingfall.stars', JSON.stringify(p)); };
 
 // ---------- little DOM helpers ----------
@@ -128,13 +129,13 @@ function howTo() {
   );
 }
 
-function levelSelect() {
 const mapFits = () => innerWidth >= 760 && innerHeight >= 560;
 // turning the phone or resizing the window swaps between map and list
 addEventListener('resize', () => {
   if (screen.querySelector(mapFits() ? '.campaign.as-list' : '.campaign.as-map')) levelSelect();
 });
 
+function levelSelect() {
   const got = load();
   const open = (i) => i === 0 || got[LEVELS[i].id] > 0 || got[LEVELS[i - 1].id] > 0; // won levels stay open when new ones are added
   const pick = (i) => { unlockAudio(); sfx.click(); playLevel(i); };
@@ -145,7 +146,8 @@ addEventListener('resize', () => {
   page(`shade campaign ${mapFits() ? 'as-map' : 'as-list'}`,
     el('h2', {}, 'Campaign'),
     el('div', { class: 'tagline' }, `★ ${total} of ${LEVELS.length * 3}`),
-    innerWidth >= 760 && innerHeight >= 560 ? campaignMap(LEVELS, got, open, el, pick) : list(),
+    el('div', { class: 'seg' }, Object.entries(RANKS).map(([k, r]) => button(r.name, () => { localStorage.setItem('kingfall.rank', k); levelSelect(); }, `small ghost ${rank() === k ? 'on' : ''}`))),
+    mapFits() ? campaignMap(LEVELS, got, open, el, pick) : list(),
     button('Back', mainMenu, 'ghost'),
   );
 }
@@ -154,9 +156,10 @@ function playLevel(i) {
   mode = 'campaign';
   setup = () => playLevel(i);
   const lv = LEVELS[i];
-  newMatch(campaignConfig(lv), lv.theme);
+  newMatch(campaignConfig(lv, rank()), lv.theme);
   view.levelIndex = i;
-  startHud(lv.name, lv.tip);
+  // the first siege that fires back, above Squire, says so
+  startHud(lv.name, lv.id === 'stilts' && match.sides[FOE].gunner ? 'They shoot back now. Your castle and your king stand behind you.' : lv.tip);
   banner(lv.name);
 }
 

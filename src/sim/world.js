@@ -230,7 +230,8 @@ export class World {
   }
 
   _hurt(k, dmg, quiet = false) {
-    if (k.dead || !this.armed) return;
+    if (k.dead || !this.armed || this.decided) return;
+    dmg /= this.armor?.[k.side] || 1;
     k.hp = Math.max(0, k.hp - dmg);
     k.lastHurt = this.time;
     if (!quiet) { k.hurtT = 0.4; this.events.push({ type: 'hurt', x: k.x, y: k.y, power: dmg, side: k.side }); }
