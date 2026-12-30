@@ -218,6 +218,8 @@ function arcFor(index, rank) {
 export function campaignConfig(lv, rank = 'knight') {
   const r = RANKS[rank] || RANKS.knight, index = LEVELS.findIndex((l) => l.id === lv.id);
   const ammo = Object.fromEntries(Object.entries(lv.ammo).map(([k, n]) => [k, Math.max(1, Math.round(n * (index < 1 ? 1 : r.ammo)))]));
+  // from the second siege the royal herd lends one cow, in place of a boulder
+  if (index >= 1) { ammo.cow = 1; if (ammo.stone > 1) ammo.stone--; }
   // from the fourth siege on, anyone above a squire is shot back at
   let enemy = lv.enemy;
   if (rank !== 'squire' && lv.foe != null) {

@@ -92,6 +92,21 @@ export const RECIPES = {
     for (let i = Math.floor(RATE * 0.14); i < o.length; i++) { const t = i / RATE - 0.14; o[i] += hp(air(noise())) * Math.sin(Math.PI * Math.min(1, t / 0.55)) ** 2 * 0.9; }
     return normalise(o);
   },
+  moo() { // a buzzy throat through two moving mouth resonances
+    const o = buf(1.3);
+    const n = o.length, f1 = lowpass(520), f1b = highpass(180), f2 = lowpass(1100), f2b = highpass(650);
+    let ph = 0;
+    for (let i = 0; i < n; i++) {
+      const t = i / n;
+      const pitch = 108 + 34 * Math.sin(Math.PI * Math.min(1, t * 1.5)) - 30 * Math.max(0, t - 0.6) + 2.5 * Math.sin(i / RATE * 34);
+      ph += pitch / RATE;
+      const buzz = (ph % 1) * 2 - 1 + noise() * 0.06;
+      const env = Math.min(1, t * 9) * Math.min(1, (1 - t) * 3.5);
+      const open = Math.min(1, t * 3);
+      o[i] = (f1b(f1(buzz)) * 1.6 + f2b(f2(buzz)) * open * 1.3) * env;
+    }
+    return normalise(o, 0.8);
+  },
   ratchet() {
     const o = buf(0.09);
     modes(o, [[vary(1150), 0.008, 0.6], [vary(2400), 0.005, 0.4], [vary(320), 0.014, 0.5]]);

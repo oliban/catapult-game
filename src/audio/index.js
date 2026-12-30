@@ -101,6 +101,7 @@ const notes = (list, inst, vol, wet = 0.4) => { if (ac) for (const [semi, at] of
 export const sfx = {
   ratchet(p) { if (limit('ratchet', 0.05)) play('ratchet', { vol: 0.4, rate: 0.8 + p * 0.7, wet: 0.05 }); },
   launch() { play('launch', { vol: 0.9 }); },
+  moo(rate = 1) { if (limit('moo', 0.6)) play('moo', { vol: 0.85, rate: rate * (0.92 + Math.random() * 0.16) }); },
   thud(p) { if (limit('thud', 0.08)) play('thud', { vol: Math.min(0.85, 0.15 + p * 0.022), rate: 1.15 - Math.min(0.4, p * 0.008) }); },
   wood() { if (limit('wood', 0.07)) play('wood', { vol: 0.65 }); },
   stone() { if (limit('stone', 0.09)) play('stone', { vol: 0.75 }); },

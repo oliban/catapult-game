@@ -122,7 +122,7 @@ export class World {
 
   addShot(kind, side, x, y, vx, vy) {
     const a = AMMO[kind];
-    const desc = RAPIER.ColliderDesc.ball(a.r).setDensity(a.mass / (Math.PI * a.r * a.r)).setFriction(0.7).setRestitution(0.12);
+    const desc = RAPIER.ColliderDesc.ball(a.r).setDensity(a.mass / (Math.PI * a.r * a.r)).setFriction(0.7).setRestitution(a.bounce ?? 0.12);
     const s = this._add({ type: 'shot', kind, side, r: a.r, used: false, hit: false, rest: 0, after: 0 }, desc, x, y, 0);
     s.body.setLinvel({ x: vx, y: vy }, true);
     s.body.setAngvel(-vx * 0.25, true);

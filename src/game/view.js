@@ -133,6 +133,7 @@ export class View {
           fx.dust(e.x, w.ground(e.side) + 0.3, 8, 0.8);
           fx.shake = Math.max(fx.shake, 0.18);
           this.play('launch');
+          if (e.kind === 'cow') { this.play('moo', 1.15); if (!this.quiet) this.shout('MOOOOO!', '#ffffff', 1); }
           break;
         case 'impact':
           this.play('thud', e.power);
@@ -140,6 +141,7 @@ export class View {
           fx.shake = Math.max(fx.shake, Math.min(e.power, 60) * 0.006);
           break;
         case 'firsthit':
+          if (e.kind === 'cow') { this.play('moo', 0.8); fx.dust(e.x, e.y, 14, 1.1); fx.shake = Math.max(fx.shake, 0.5); }
           if (!this.quiet && !m.sides[e.shot.side].gunner && (w.kings[-e.shot.side] || []).some((k) => !k.gone && Math.hypot(k.x - e.x, k.y - e.y) < 1.3)) this.shout('BULLSEYE!', '#8dffb0', 2);
           this.scar(e.x, e.y, e.kind === 'ember' ? 0.4 : 0.9, e.kind === 'ember' || e.kind === 'fire');
           if (e.kind === 'stone' || e.kind === 'iron') { fx.dust(e.x, e.y, 10, 0.9); fx.shake = Math.max(fx.shake, 0.35); }

@@ -28,6 +28,7 @@ export const AMMO = {
   fire: { name: 'Fire pot', r: 0.55, mass: 110, ability: 'rain', hint: 'Click in flight: rain of embers', burst: { r: 3.2, power: 8, push: 250, fire: true } },
   bomb: { name: 'Powder bomb', r: 0.6, mass: 150, ability: 'detonate', hint: 'Click in flight: detonate now', burst: { r: 5, power: 40, push: 1100 } },
   iron: { name: 'Iron comet', r: 0.48, mass: 620, ability: 'boost', hint: 'Click in flight: rocket dash' },
+  cow: { name: 'Cow', r: 1.05, mass: 420, bounce: 0.55, ability: 'slam', hint: 'Click in flight: the cow drops like a cow' },
   shard: { name: 'Shard', r: 0.4, mass: 130 },
   ember: { name: 'Ember', r: 0.22, mass: 8, burst: { r: 1.6, power: 3, push: 40, fire: true } },
 };

@@ -191,7 +191,26 @@ export function drawShot(ctx, kind, r, now, spinSafeNow = now) {
     g.addColorStop(0, light); g.addColorStop(0.55, mid); g.addColorStop(1, dark);
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill(); ctx.stroke();
   };
-  if (kind === 'stone' || kind === 'shard') {
+  if (kind === 'cow') {
+    const part = (x, y, rx, ry, fill, rot = 0) => { ctx.fillStyle = fill; ctx.beginPath(); ctx.ellipse(x * r, y * r, rx * r, ry * r, rot, 0, TAU); ctx.fill(); ctx.stroke(); };
+    // legs stick out every which way, tail trailing
+    ctx.strokeStyle = '#1e1416'; ctx.lineCap = 'round';
+    for (const [x, a] of [[-0.55, 2.2], [-0.2, 1.75], [0.25, 1.35], [0.55, 0.95]]) {
+      const ex = x * r + Math.cos(a) * r * 0.75, ey = r * 0.45 + Math.sin(a) * r * 0.75;
+      ctx.lineWidth = r * 0.25; ctx.strokeStyle = '#1e1416'; ctx.beginPath(); ctx.moveTo(x * r, r * 0.35); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.lineWidth = r * 0.14; ctx.strokeStyle = '#f4efe4'; ctx.beginPath(); ctx.moveTo(x * r, r * 0.35); ctx.lineTo(ex, ey); ctx.stroke();
+    }
+    ctx.strokeStyle = '#1e1416'; ctx.lineWidth = r * 0.09;
+    ctx.beginPath(); ctx.moveTo(-r * 0.9, -r * 0.1); ctx.quadraticCurveTo(-r * 1.45, -r * 0.35, -r * 1.3, r * (0.25 + 0.15 * Math.sin(now * 12))); ctx.stroke();
+    part(0, 0, 1, 0.68, '#f6f1e6');
+    for (const [x, y, rx, ry] of [[-0.45, -0.2, 0.3, 0.22], [0.15, 0.22, 0.26, 0.2], [-0.1, -0.38, 0.14, 0.1]]) { ctx.fillStyle = '#2a2024'; ctx.beginPath(); ctx.ellipse(x * r, y * r, rx * r, ry * r, 0.4, 0, TAU); ctx.fill(); }
+    part(0.45, 0.5, 0.2, 0.15, '#e79a9a');
+    part(0.62, -0.72, 0.1, 0.24, '#f6f1e6', -0.6); part(1.25, -0.66, 0.1, 0.22, '#f6f1e6', 0.7); // ears
+    part(0.93, -0.42, 0.44, 0.42, '#f6f1e6');
+    part(1.02, -0.2, 0.34, 0.22, '#e7a3a3');
+    for (const [x, rr] of [[0.78, 0.15], [1.12, 0.12]]) { part(x, -0.55, rr, rr, '#fff'); ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc((x + 0.02) * r, -0.54 * r, r * 0.06, 0, TAU); ctx.fill(); }
+    ctx.fillStyle = '#5a2c30'; for (const x of [0.9, 1.14]) { ctx.beginPath(); ctx.arc(x * r, -0.18 * r, r * 0.05, 0, TAU); ctx.fill(); }
+  } else if (kind === 'stone' || kind === 'shard') {
     ball('#d8d3c8', '#948f87', '#4f4a47');
     ctx.fillStyle = 'rgba(40,34,30,.35)';
     for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc((hash(i) - 0.5) * r * 1.3, (hash(i + 9) - 0.5) * r * 1.3, r * (0.07 + hash(i + 4) * 0.1), 0, TAU); ctx.fill(); }
