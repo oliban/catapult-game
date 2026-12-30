@@ -251,22 +251,39 @@ function updateAim() {
 
 // ---------- scenery and objects (from the physics spike) ----------
 function ridge(x) { return 0.55 * (1 - Math.abs(Math.sin(x * 0.045 + 1.3))) + 0.3 * (1 - Math.abs(Math.sin(x * 0.11 + 4))) + 0.15 * Math.sin(x * 0.37); }
-function drawCastle(s) {
+const mixCache = {};
+function mix(c1, c2, k) { // blend two #rrggbb colours
+  const key = c1 + c2 + k; if (mixCache[key]) return mixCache[key];
+  const p = (c, i) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+  return (mixCache[key] = `rgb(${[0, 1, 2].map((i) => Math.round(p(c1, i) + (p(c2, i) - p(c1, i)) * k)).join(',')})`);
+}
+function drawCastle(s) { // a distant keep, painted in the colours of the hills so it sits in the haze
   const t = TEAM[s], cx = s * (gap / 2 + TOWN_W * 0.6) + (cam.x - s * (gap / 2 + TOWN_W * 0.6)) * 0.12;
-  ctx.save(); ctx.translate(cx, 0); ctx.scale(CASTLE, CASTLE); ctx.globalAlpha = 0.5;
-  const wall = '#c2cbcc', shade = '#b0bbbd';
+  ctx.save(); ctx.translate(cx, 0); ctx.scale(CASTLE, CASTLE);
+  const base = P.hills[2], wall = mix(base, P.sky[2], 0.16), shade = mix(base, '#10141f', 0.14), lit = mix(base, P.sky[3], 0.42);
+  const sunSide = P.sun ? (P.sun[0] > 0.5 ? 1 : -1) : P.moon ? 1 : 0;
   const cren = (x0, x1, y, w = 1, h = 0.9) => { for (let x = x0; x < x1 - 0.01; x += w * 2) ctx.fillRect(x, y, w, h); };
   ctx.fillStyle = shade; ctx.fillRect(-13, 0, 26, 7.5); cren(-13, 13, 7.5);
+  ctx.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 1.2; y < 7.4; y += 1.25) ctx.fillRect(-13, y, 26, 0.08); // courses of stone
   ctx.fillStyle = wall; ctx.fillRect(-4.5, 0, 9, 17); cren(-4.5, 4.5, 17);
+  ctx.fillStyle = shade; ctx.fillRect(-4.5, 16.2, 9, 0.35);
+  if (sunSide) { ctx.fillStyle = lit; ctx.fillRect(sunSide > 0 ? 3.7 : -4.5, 0, 0.8, 17); }
   for (const tx of [-13, 11]) {
     ctx.fillStyle = wall; ctx.fillRect(tx - 1, 0, 4, 12.5);
-    ctx.fillStyle = s < 0 ? '#8fa6c9' : '#cf9d98'; ctx.beginPath(); ctx.moveTo(tx - 1.7, 12.5); ctx.lineTo(tx + 3.7, 12.5); ctx.lineTo(tx + 1, 17.5); ctx.fill();
+    ctx.fillStyle = shade; ctx.fillRect(tx - 1.3, 11.6, 4.6, 0.9);
+    if (sunSide) { ctx.fillStyle = lit; ctx.fillRect(sunSide > 0 ? tx + 2.4 : tx - 1, 0, 0.6, 11.6); }
+    ctx.fillStyle = mix(t.main, base, 0.5); ctx.beginPath(); ctx.moveTo(tx - 1.7, 12.5); ctx.lineTo(tx + 3.7, 12.5); ctx.lineTo(tx + 1, 17.5); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.moveTo(tx + 1, 12.5); ctx.lineTo(sunSide > 0 ? tx - 1.7 : tx + 3.7, 12.5); ctx.lineTo(tx + 1, 17.5); ctx.fill();
   }
-  ctx.fillStyle = 'rgba(90,100,110,.5)';
-  for (const [wx, wy] of [[-0.4, 12], [-2.6, 8.5], [1.8, 8.5], [-12.4, 8.5], [11.6, 8.5], [-8, 3.5], [6.5, 3.5]]) { ctx.fillRect(wx, wy, 0.8, 1.8); }
+  ctx.fillStyle = mix(base, '#0a0d16', 0.45);
+  for (const [wx, wy] of [[-0.4, 12], [-2.6, 8.5], [1.8, 8.5], [-12.4, 8.5], [11.6, 8.5], [-8, 3.5], [6.5, 3.5]]) { ctx.fillRect(wx, wy, 0.8, 1.8); ctx.beginPath(); ctx.arc(wx + 0.4, wy + 1.8, 0.4, 0, Math.PI); ctx.fill(); }
   ctx.beginPath(); ctx.arc(0, 2.2, 1.7, 0, Math.PI); ctx.fillRect(-1.7, 0, 3.4, 2.2); ctx.fill();
-  ctx.strokeStyle = '#8a8f93'; ctx.lineWidth = 0.15; ctx.beginPath(); ctx.moveTo(0, 17.9); ctx.lineTo(0, 23); ctx.stroke();
-  ctx.fillStyle = t.main; ctx.beginPath();
+  const hz = ctx.createLinearGradient(0, 0, 0, 11); // ground haze swallows the foot of the walls
+  const hc = P.sky[3].startsWith('#') ? [1, 3, 5].map((i) => parseInt(P.sky[3].slice(i, i + 2), 16)).join(',') : '255,255,255';
+  hz.addColorStop(0, `rgba(${hc},.6)`); hz.addColorStop(1, `rgba(${hc},0)`);
+  ctx.fillStyle = hz; ctx.fillRect(-14.5, 0, 29, 11);
+  ctx.strokeStyle = shade; ctx.lineWidth = 0.15; ctx.beginPath(); ctx.moveTo(0, 17.9); ctx.lineTo(0, 23); ctx.stroke();
+  ctx.fillStyle = mix(t.main, base, 0.25); ctx.beginPath();
   const fl = Math.sin(now * 3 + s) * 0.3;
   ctx.moveTo(0, 23); ctx.quadraticCurveTo(1.5, 23.4 + fl, 3.2, 22.4 + fl); ctx.quadraticCurveTo(1.5, 22 - fl, 0, 21); ctx.fill();
   ctx.restore();
