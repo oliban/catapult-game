@@ -529,10 +529,10 @@ function handleEvents() {
     } else if (ev.type === 'hurt') {
       burst(ev.x, ev.y + 0.5, 10, 'star', 4); stirFolk('cheer', -ev.side); stirFolk('panic', 0, ev.x);
       const dmg = Math.round(ev.power);
-      if (dmg >= 1) float('-' + Math.min(dmg, 999), ev.x, ev.y + 1.2, ev.side === ME ? '#ff6a5a' : '#ffd34d', dmg > 30 ? 1.5 : 1);
+      if (dmg >= 1) float('-' + Math.min(dmg, 999), ev.x, ev.y + 1.2, ev.side === ME ? '#ff6a5a' : '#ffd34d', dmg >= 20 ? 1.6 : 1.15);
       sfx('hurt', { ...p, power: clamp(ev.power / 60, 0.3, 1) });
       if (phase === 'play' && G.mode !== 'sandbox') {
-        if (ev.side !== ME) { stats.hits++; if (dmg >= 35) { banner('Direct hit!', 1200); sfx('cheer', { power: 0.5 }); } }
+        if (ev.side !== ME) { stats.hits++; if (dmg >= 26) { banner('Direct hit!', 1200); sfx('cheer', { power: 0.5 }); } }
         if (ev.power > 22) { slowT = Math.max(slowT, 0.5); hitStop = 0.07; }
         quip(ev.side, ev.power > 30 ? ['OOF!', 'My crown!', 'Guards! GUARDS!', 'That one hurt!'] : ['Ow!', 'Hey!', 'Rude!', 'Watch it!']);
         if (ev.power > 20) setTimeout(() => quip(-ev.side, ['Ha ha!', 'Bullseye!', 'Again! Again!', 'Splendid shot!']), 900);
