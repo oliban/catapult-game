@@ -10,6 +10,7 @@ import { GRAVITY, DT, GORGE_DEPTH, AMMO } from '../sim/defs.js';
 import { sfx } from '../audio/index.js';
 import { PLAYER, FOE, RELOAD } from './match.js';
 import { Tape } from './replay.js';
+import { Town } from '../render/props.js';
 
 export class View {
   constructor(canvas) {
@@ -53,6 +54,7 @@ export class View {
     this.aim = null;
     this.lastPull = { '-1': null, 1: null };
     this.ghost = null;
+    this.town = new Town(THEMES[theme] ? theme : 'noon', match.world.gap);
     this.tape = new Tape();
     this.playback = null;
     this.frameOverview();
@@ -111,6 +113,7 @@ export class View {
   handleEvents() {
     const m = this.match, w = m.world, fx = this.fx;
     for (const e of w.events) {
+      this.town.react(w, e);
       switch (e.type) {
         case 'launch':
           this.swing[e.side] = 1; this.wobble[e.side] = 1; this.combo = 0; this.hold = null; if (!m.realtime) this.manual = 0;
@@ -195,6 +198,7 @@ export class View {
     this.waves = [];
     this.slow = 0;
     this.hold = null;
+    for (const f of this.town.folk) { f.fear = 0; f.joy = 0; f.d = f.target = f.home; }
     return true;
   }
 
@@ -208,7 +212,9 @@ export class View {
     const p = this.playback, step = this.tape.advance(p, dt);
     if (!step) { this.stopReplay(); this.onReplayEnd?.(); return; }
     p.frame = step.frame;
+    this.town.update(dt * 0.42);
     for (const e of step.events) {
+      this.town.react(this.match.world, e);
       if (e.type === 'break') { this.fx.debris(e.x, e.y, e.mat, e.w, e.h, e.angle); this.play(e.mat === 'powder' ? 'wood' : e.mat); }
       if (e.type === 'explosion' || e.type === 'firebomb') {
         this.fx.explosion(e.x, e.y, e.r, e.type === 'firebomb');
@@ -273,6 +279,7 @@ export class View {
     for (const wv of this.waves) { wv.r += dt * 0.75; wv.a -= dt * 1.5; }
     this.waves = this.waves.filter((wv) => wv.a > 0);
     this.fx.update(dt * this.timeScale());
+    this.town.update(dt * this.timeScale());
     this.updateCamera(dt);
     this.cam.update(dt, m.phase === 'flight' ? 4.5 : 3, this.fx.shake);
   }
@@ -294,6 +301,7 @@ export class View {
     gctx.globalCompositeOperation = 'lighter';
     this.scenery.terrain(ctx, gctx, theme, w, now);
 
+    this.town.draw(ctx, gctx, w, theme, now);
     fx.drawMarks(ctx);
     this.drawPaths();
     fx.drawTrails(ctx);
