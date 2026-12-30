@@ -51,6 +51,9 @@ function banner(text) {
 function newMatch(cfg, theme, opts) {
   match?.dispose();
   match = new Match(cfg);
+  build = null;
+  view.ghost = null;
+  canvas.classList.remove('build');
   view.levelIndex = null;
   view.attach(match, theme, opts);
   setAmbience(theme);
@@ -128,7 +131,7 @@ function levelSelect() {
   page('shade',
     el('h2', {}, 'Campaign'),
     el('div', { class: 'levels' }, LEVELS.map((lv, i) => {
-      const open = i === 0 || got[LEVELS[i - 1].id] > 0;
+      const open = i === 0 || got[lv.id] > 0 || got[LEVELS[i - 1].id] > 0; // won levels stay open when new ones are added
       return el('button', { class: 'panel card', disabled: !open, onclick: () => { unlockAudio(); sfx.click(); playLevel(i); } },
         el('div', { class: 'num' }, open ? String(i + 1) : '🔒'), el('div', { class: 'name' }, lv.name), stars(got[lv.id] || 0));
     })),
@@ -169,6 +172,8 @@ function conquestResult() {
   const m = match;
   run.score += m.score;
   run.ammo = { ...m.sides[PLAYER].ammo };
+  const record = run.score > best();
+  if (record) localStorage.setItem('kingfall.best', String(run.score));
   if (m.winner === PLAYER) {
     const special = ['cluster', 'fire', 'bomb', 'iron'][(Math.random() * 4) | 0];
     const stones = m.sides[PLAYER].shots <= 1 ? 4 : 3;
@@ -182,8 +187,6 @@ function conquestResult() {
       el('div', { class: 'row' }, button('Retreat', mainMenu, 'ghost'), button('March on', siege, 'big')));
     return;
   }
-  const record = run.score > best();
-  if (record) localStorage.setItem('kingfall.best', String(run.score));
   sfx.lose();
   page('shade', el('h2', {}, 'The march ends'),
     el('div', { class: 'tagline' }, `${run.round} castle${run.round === 1 ? '' : 's'} taken · score ${run.score.toLocaleString('en')}`),
@@ -281,6 +284,7 @@ function updateGhost() {
   view.ghost = g;
 }
 function buildDown(e) {
+  build.x = e.clientX; build.y = e.clientY; // a tap has no hover before it
   const w = match.world, wx = view.cam.worldX(e.clientX), wy = view.cam.worldY(e.clientY);
   const hit = w.pick(wx, wy);
   if (e.button === 2) {
@@ -427,6 +431,7 @@ view.onKingDown = (side) => {
 };
 
 // ---------- aiming ----------
+let finger = null; // the one pointer that is aiming, panning or carrying
 let drag = null, pan = null, keyAim = null, lastRatchet = 0;
 const humanTurn = () => mode !== 'menu' && !paused && !build && match.phase === 'aim' && !match.sides[match.turn].gunner && (!match.realtime || match.ready(match.turn));
 
@@ -450,7 +455,8 @@ function shoot() {
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('pointerdown', (e) => {
   unlockAudio();
-  if (mode === 'menu') return;
+  if (mode === 'menu' || (finger !== null && finger !== e.pointerId)) return;
+  finger = e.pointerId;
   canvas.setPointerCapture(e.pointerId);
   if (e.button === 1 || (e.button === 2 && !build)) { pan = { x: e.clientX, y: e.clientY }; return; }
   if (build) { buildDown(e); return; }
@@ -461,6 +467,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (humanTurn()) { drag = { x: e.clientX, y: e.clientY }; keyAim = null; view.manual = 0; }
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (finger !== null && finger !== e.pointerId) return;
   if (pan) {
     const c = view.cam;
     c.t.x -= (e.clientX - pan.x) / c.z; c.t.y += (e.clientY - pan.y) / c.z;
@@ -482,7 +489,9 @@ canvas.addEventListener('pointermove', (e) => {
   if (len < 14 || dx * dir < 0) { view.aim = null; return; }
   setAim(Math.atan2(dy, dx), clamp((len - 14) / full, 0, 1), drag, { x: e.clientX, y: e.clientY });
 });
-const up = () => {
+const up = (e) => {
+  if (finger !== e.pointerId) return;
+  finger = null;
   pan = null;
   if (build?.moving) { build.moving = false; match.world.release(); }
   if (drag) {
@@ -492,7 +501,13 @@ const up = () => {
   }
 };
 canvas.addEventListener('pointerup', up);
-canvas.addEventListener('pointercancel', () => { pan = null; cancelAim(); });
+canvas.addEventListener('pointercancel', (e) => {
+  if (finger !== e.pointerId) return;
+  finger = null;
+  pan = null;
+  if (build?.moving) { build.moving = false; match.world.release(); }
+  cancelAim();
+});
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
   if (mode === 'menu') return;
@@ -518,7 +533,7 @@ addEventListener('keydown', (e) => {
   if (paused) return;
   if ((k === 'r' || k === 'R') && mode !== 'conquest') setup(); // too easy to throw away a long march by accident
   if (k === 'b' || k === 'B') rebuild();
-  if (k >= '1' && k <= '9') { const kind = Object.keys(match.sides[match.turn].ammo)[+k - 1]; if (kind && humanTurn()) pickAmmo(kind); }
+  if (k >= '1' && k <= '9') { const kind = Object.keys(match.sides[match.turn].ammo)[+k - 1]; if (kind && (humanTurn() || match.realtime)) pickAmmo(kind); }
   if (k === ' ' || k === 'Enter') {
     e.preventDefault();
     if (match.phase === 'flight' && !match.sides[match.turn].gunner) match.ability();

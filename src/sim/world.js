@@ -96,7 +96,7 @@ export class World {
       .setContactForceEventThreshold(1500), body);
     Object.assign(obj, {
       id: this.nextId++, body, handle: col.handle, x, y, angle, pvx: 0, pvy: 0, pw: 0, dmg: 0, born: this.time,
-      seed: this.rand() * 1000, mass: body.mass(), gone: false, burn: 0,
+      seed: this.rand() * 1000, mass: body.mass(), gone: false, burn: 0, home: Math.sign(x),
     });
     this.byCollider.set(col.handle, obj);
     this.objects.push(obj);
@@ -284,6 +284,16 @@ export class World {
       o.x = p.x; o.y = p.y; o.angle = b.rotation();
       if (o.hurtT > 0) o.hurtT -= DT;
       if (o.y < -GORGE_DEPTH + 2 || Math.abs(o.x) > this.gap / 2 + TOWN_W + 14) {
+        // while castles are being built nothing is lost: put it back on solid ground
+        if (!this.armed && o.type !== 'shot') {
+          const side = o.home || -1;
+          if (this.drag?.obj === o) this.drag = null;
+          o.body.setTranslation({ x: this.at(side, 6 + this.rand() * 4), y: this.ground(side) + 9 }, true);
+          o.body.setRotation(0, true);
+          o.body.setLinvel({ x: 0, y: 0 }, true);
+          o.body.setAngvel(0, true);
+          continue;
+        }
         this.events.push({ type: 'splash', x: o.x, y: -GORGE_DEPTH + 2 });
         if (o.type === 'king') this._hurt(o, 1000);
         this._remove(o);
@@ -387,7 +397,11 @@ export class World {
 
   moveDrag(wx, wy) {
     if (!this.drag) return;
-    const [a, b] = this.townRange(this.drag.side), g = this.ground(this.drag.side);
+    const d = this.drag, g = this.ground(d.side);
+    let [a, b] = this.townRange(d.side);
+    // the hand holds one spot, so leave room for the rest of the object on both sides of it
+    const reach = Math.hypot(d.obj.w, d.obj.h) / 2 + Math.hypot(d.lx, d.ly) + 0.3;
+    if (d.side < 0) b = -this.gap / 2 - reach; else a = this.gap / 2 + reach;
     this.drag.tx = Math.min(b, Math.max(a, wx));
     this.drag.ty = Math.min(g + 16, Math.max(g, wy));
   }

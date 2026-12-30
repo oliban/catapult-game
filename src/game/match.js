@@ -111,7 +111,6 @@ export class Match {
   }
 
   _nextTurn() {
-    if (this.cfg.endless && this.hasKing(FOE) && !this.aliveKings(FOE)) return this._end(PLAYER);
     if (this.cfg.campaign && this.ammoLeft(PLAYER) <= 0) return this._end(FOE);
     const other = -this.turn;
     // a side without a catapult (practice targets) never gets a turn
@@ -163,7 +162,10 @@ export class Match {
       // a settled battlefield ends the turn; so does a long tail of creaking rubble or fire
       this.calm = w.busy() ? 0 : (this.calm || 0) + DT;
       const spent = !w.shots().length;
-      if (this.timer > 1 && (this.calm > 0.35 || (spent && this.timer > 7) || this.timer > 11)) this._nextTurn();
+      // with nothing left to throw, let the fires burn out before calling it
+      const lastShot = this.ammoLeft(this.turn) <= 0;
+      const limit = lastShot ? 45 : 11;
+      if (this.timer > 1 && (this.calm > 0.35 || (spent && !lastShot && this.timer > 7) || this.timer > limit)) this._nextTurn();
     } else if (this.phase === 'aim' && this.shooter.gunner) {
       if (!this.plan && this.timer > 0.5) this.plan = this.shooter.gunner.aim(w, this.shooter.ammo);
       if (this.plan && this.timer > 1.8) {

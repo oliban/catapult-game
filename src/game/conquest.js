@@ -43,7 +43,6 @@ export function conquestConfig(round, ammo, seed) {
     obstacles: round >= 4 && rand() < 0.35 ? [{ x: 0, y: -15, w: 5 + rand() * 3, h: 40 + rand() * 8 }] : [],
     balloons: [[(rand() - 0.5) * gap * 0.6, 12 + rand() * 10, specials[Math.floor(rand() * 4)]]],
     seed: 1 + Math.floor(rand() * 1e6),
-    endless: true,
     build: (world) => raise(world, 1, round, rand),
     sides: { '-1': { castle: null, ammo }, 1: { castle: null, ammo: {} } },
   };
