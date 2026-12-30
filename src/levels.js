@@ -1,6 +1,6 @@
 // Campaign, AI skill levels and sky palettes.
 export const LEVELS = [
-  { id: 1, name: 'First Stones', blurb: 'A lazy rival across a narrow gorge. Learn the lever.', gap: 11, sky: 'day', fort: 'hut', mine: 'hut', ai: 'easy', aiDelay: 25, kegs: 0, par: 120, tutorial: true },
+  { id: 1, name: 'First Stones', blurb: 'A lazy rival across a narrow gorge. Learn the lever.', gap: 11, sky: 'day', fort: 'powderhut', mine: 'hut', ai: 'easy', aiDelay: 25, kegs: 0, par: 120, tutorial: true },
   { id: 2, name: 'The Wooden Keep', blurb: 'Two storeys and a curtain wall. Chip it down.', gap: 13, sky: 'dawn', fort: 'keep', mine: 'hut', ai: 'easy', aiDelay: 10, kegs: 0, par: 180 },
   { id: 3, name: 'Powder and Smoke', blurb: 'Powder kegs arrive. Handle with care.', gap: 15, sky: 'sunset', fort: 'keep', mine: 'keep', ai: 'medium', aiDelay: 8, kegs: 1, par: 180 },
   { id: 4, name: 'Tinderbox', blurb: 'A fort built all of timber. A fire pot (key 4) would be a terrible shame.', gap: 13, sky: 'day', fort: 'stockade', mine: 'keep', ai: 'easy', aiDelay: 8, kegs: 0, par: 120 },

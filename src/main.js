@@ -338,7 +338,7 @@ const TUT = [
   ['Your <b>squire</b> lifts the boulder off and reloads the cradle with a rock. Then it is your turn again: one drag per shot.', () => sim.loaded(ME).length > 0 && tutT > 2],
   ['While your shot is in the air, <b>click</b> (or press Space) to <b>slam</b> it straight down on their heads.', () => tutT > 8],
   ['Bottom right: choose <b>Scatter</b>, <b>Powder keg</b> or <b>Fire pot</b> (keys 1-4). Fire burns roofs and roasts kings.', () => tutT > 8],
-  ['Smash the hut and hit the red king. Need more range? Drop the boulder a little <b>closer to the pivot</b>.', () => tutT > 9],
+  ['Smash the hut and hit the red king. He keeps <b>powder kegs</b> on his roof and by his wall: a hit there goes off with a bang.', () => tutT > 9],
 ];
 function tutorial(dt) {
   if (tut < 0 || phase !== 'play') return;

@@ -164,6 +164,7 @@ export class Sim {
       this.spawn('plank', at(F + 1.1), 2.2); // hut roof
       this.spawn('king', at(F + 1.1), 0.75, 0, s);
       col(F + 3.5, 3);
+      if (fort === 'powderhut') { this.spawn('keg', at(F - 1.25), 0.42); this.spawn('keg', at(F + 1.1), 2.74); } // careless storage: a bang for a first lesson
       if (fort === 'keep') { // second storey and a curtain wall in front
         col(F, 2, 2.3); col(F + 2.2, 2, 2.3); this.spawn('plank', at(F + 1.1), 3.8);
         col(F - 1.01, 4);
