@@ -14,7 +14,7 @@ const MAX = 1400;
 
 export class Fx {
   constructor() { this.clear(); }
-  clear() { this.parts = []; this.rings = []; this.texts = []; this.trails = new Map(); this.scorch = []; this.shake = 0; this.flashA = 0; }
+  clear() { this.parts = []; this.rings = []; this.texts = []; this.tallyText = null; this.trails = new Map(); this.scorch = []; this.shake = 0; this.flashA = 0; }
 
   add(p) { if (this.parts.length < MAX) this.parts.push({ life: 1, decay: 1, g: 15, vx: 0, vy: 0, rot: rnd(TAU), spin: rnd(8, -8), size: 0.2, drag: 0.4, ...p }); }
 
@@ -87,6 +87,20 @@ export class Fx {
 
   text(x, y, str, color = '#fff', size = 1) { this.texts.push({ x, y, str, color, size, life: 1 }); }
 
+  // one running total per blow instead of a pile of little numbers
+  tally(x, y, points) {
+    let t = this.tallyText;
+    if (!t || t.life < 0.45) {
+      t = this.tallyText = { x, y: y + 1.2, sum: 0, color: '#fff', size: 1, life: 1 };
+      this.texts.push(t);
+    }
+    t.sum += points;
+    t.str = `+${t.sum.toLocaleString('en-US')}`;
+    t.life = 1;
+    t.size = Math.min(1.7, 0.85 + t.sum / 4000);
+    if (t.sum >= 1000) t.color = '#ffd23f';
+  }
+
   // ribbon behind a flying shot
   track(shot) {
     let t = this.trails.get(shot.id);
@@ -116,7 +130,7 @@ export class Fx {
     this.parts = this.parts.filter((p) => p.life > 0);
     for (const r of this.rings) { r.life -= dt * 2.2; r.r += (r.max - r.r) * Math.min(1, dt * 9); }
     this.rings = this.rings.filter((r) => r.life > 0);
-    for (const t of this.texts) { t.life -= dt * 0.75; t.y += dt * 2.2 * t.life; }
+    for (const t of this.texts) { t.life -= dt * 0.75; t.y += dt * (t.sum ? 0.6 : 2.2) * t.life; }
     this.texts = this.texts.filter((t) => t.life > 0);
     for (const [id, t] of this.trails) {
       for (const p of t.pts) p.a -= dt * (t.live ? 0.55 : 0.3);

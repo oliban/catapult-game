@@ -135,9 +135,7 @@ export class View {
           fx.debris(e.x, e.y, e.mat, e.w, e.h, e.angle);
           this.play(e.mat === 'powder' ? 'wood' : e.mat);
           fx.shake = Math.max(fx.shake, 0.16);
-          if (Math.sign(e.x) === FOE && !this.quiet) {
-            fx.text(e.x, e.y, `+${e.score}`, e.mat === 'gold' ? '#ffd23f' : '#fff', e.mat === 'gold' ? 1.2 : 0.7);
-          }
+          if (Math.sign(e.x) === FOE && !this.quiet) fx.tally(e.x, e.y, e.score);
           if (++this.combo === 7 && !this.quiet) fx.text(e.x, e.y + 3.5, 'DEVASTATION!', '#ffb347', 1.7);
           break;
         case 'explosion':
