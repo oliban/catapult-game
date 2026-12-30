@@ -404,7 +404,7 @@ export class Sim {
         f.t -= 0.25;
         for (const o of this.objects) {
           if (o.gone || o.pinned || Math.hypot(o.x - f.x, o.y - f.y) > FIRE_R) continue;
-          if (o.kind === 'king') { if (!o.dead && this.time - (o.cooked ?? -9) >= 0.95) { o.cooked = this.time; this._hurt(o, 5); } }
+          if (o.kind === 'king') { if (!o.dead && this.time - (o.cooked ?? -9) >= 0.95) { o.cooked = this.time; this._hurt(o, 4); } }
           else if (o.k.explode) o.dmg += 0.7;
           else if (['plank', 'longplank', 'stub', 'stave', 'barrel', 'crate'].includes(o.kind)) o.dmg += o.k.tough * 0.09;
         }
@@ -525,7 +525,7 @@ export class Sim {
     if (o.gone) return;
     o.gone = true;
     if (o.k.explode) this._explode(o);
-    if (o.k.fire) { this.burns.push({ x: o.x, y: Math.max(0.2, o.y), t: 7 }); if (o.y > 2.4) this.burns.push({ x: o.x, y: Math.max(0.2, o.y - 2.2), t: 7 }); this.events.push({ type: 'fire', x: o.x, y: Math.max(0.2, o.y) }); }
+    if (o.k.fire) { this.burns.push({ x: o.x, y: Math.max(0.2, o.y), t: 6 }); if (o.y > 2.4) this.burns.push({ x: o.x, y: Math.max(0.2, o.y - 2.2), t: 6 }); this.events.push({ type: 'fire', x: o.x, y: Math.max(0.2, o.y) }); }
     const v = o.body.linvel(), w = o.body.angvel(), n = o.k.into.length;
     const c = Math.cos(o.angle), s = Math.sin(o.angle);
     const span = o.k.shape === 'box' ? o.k.hx : (o.k.r || o.k.hx) * 0.6;

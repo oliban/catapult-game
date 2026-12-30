@@ -35,7 +35,7 @@ export class Gunner {
     if (this.assist) this.idle = 0;
     if (this.idle > 35) { this.idle = 0; this.fails = 2; this.cands = null; if (this.gh) { this.gh.cancel(); this.gh = null; } this.drop(); this.go('check', 0.5); return; }
     if (this.timer > 0) { this.timer -= dt; return; }
-    if (this.stateT > 14 && this.state !== 'aim') { this.drop(); this.fails++; this.go('check', 0.5); return; }
+    if (this.stateT > (this.assist ? 7 : 14) && this.state !== 'aim') { this.drop(); this.fails++; this.go('check', this.assist ? 1.5 : 0.5); return; }
     const think = this.skill.think * (0.7 + Math.random() * 0.6);
     switch (this.state) {
       case 'wait': this.go('check'); break;
@@ -44,7 +44,9 @@ export class Gunner {
         const weight = sim.objects.find((o) => this.mine(o) && o.mass > 90 && sp && Math.abs(o.x - sp.strike.x) < 1.6 && o.y < 2.2);
         if (this.assist) { // squire: wait for the arm to be free and at rest, then load a rock
           if (weight && !sim.loaded(s).length && Math.hypot(weight.vx, weight.vy) < 0.4 && Math.abs(sp.arm.body.angvel()) < 0.3 && this.grab(weight)) { // spent boulder: set it down by the parapet
-            this.way = [[weight.x, 2.5], [this.at(1.7), 2.5], [this.at(1.7), 0.8, 0.6]]; this.go2('carry', 'check', 0.2); break;
+            const busy = (d) => sim.objects.some((o) => o !== weight && !o.gone && o.mass > 90 && Math.abs(o.x - this.at(d)) < 1.25 && o.y < 2);
+            const d = [1.7, 11.4, 12.7, 10.1].find((q) => !busy(q)) ?? 11.4; // never stack it on the other boulder: that jammed the catapult
+            this.way = [[weight.x, 2.6], [this.at(d), 2.6], [this.at(d), 0.8, 0.7]]; this.go2('carry', 'check', 0.2); break;
           }
           if (weight || sim.loaded(s).length || sp.arm.angle * -s < 0.25 || Math.abs(sp.arm.body.angvel()) > 0.3) { this.go('check', 0.25); break; }
           this.go('load', 0.15); break;

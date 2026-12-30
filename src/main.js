@@ -175,9 +175,14 @@ canvas.addEventListener('pointerdown', (e) => {
   mouse.x = e.clientX; mouse.y = e.clientY;
   const p = toWorld(e.clientX, e.clientY);
   const sandbox = G.mode === 'sandbox';
+  if (e.button === 0 && phase === 'play' && !sandbox) { // the player's hand outranks the squire's: take what he is carrying
+    const sq = sim.hands[ME * 2];
+    if (sq && Math.hypot(sq.obj.x - p.x, sq.obj.y - p.y) < (sq.obj.k.r || 0.5) + 0.5) { sim.release(ME * 2); const g = gunners.find((q) => q.assist && q.side === ME); if (g) g.go('check', 2.5); }
+  }
   const o = e.button === 0 && phase === 'play' && under(p, sandbox ? 0 : ME, sandbox);
   if (o && (sim.grab(p.x, p.y, sandbox ? 0 : ME, sandbox) || sim.grabObj(o))) { mouse.mode = 'obj'; mouse.side = sandbox ? Math.sign(p.x) : ME; canvas.style.cursor = 'grabbing'; sfx('grab'); }
   else if (e.button === 0 && phase === 'play' && !sandbox && sim.trick(ME)) mouse.mode = null;
+  else if (shot && view.z < fitZ() * 1.2) { shot = null; mouse.mode = null; } // a click during the shot camera hands the view back at once
   else mouse.mode = 'pan';
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -207,6 +212,7 @@ addEventListener('keydown', (e) => {
   if (k === 'f') fit();
   if (k === ' ' && phase === 'play' && sim && G.mode !== 'attract' && G.mode !== 'sandbox') { e.preventDefault(); sim.trick(ME); }
   if ('123456'.includes(k) && k) pickAmmo(['stone', 'triple', 'keg', 'fire', 'anvil', 'bell'][+k - 1]);
+  if (k === 'escape' && G.mode === 'attract' && screen !== 'menu') { show('menu'); return; }
   if (k === 'p' || k === 'escape') togglePause();
   if (k === 'm') { setMuted(!isMuted()); ui(); }
   if (k === 'n') { setMusicOn(!isMusicOn()); ui(); }
@@ -220,7 +226,7 @@ const SHOTS = { stone: 'rock', triple: 'rock', keg: 'keg', fire: 'firepot', anvi
 let ammo = {}, ammoT = 0;
 function pickAmmo(t) {
   const a = ammo[ME];
-  if (!a || phase !== 'play' || (t !== 'stone' && a.n[t] <= 0)) return;
+  if (!a || (phase !== 'play' && phase !== 'intro') || (t !== 'stone' && a.n[t] <= 0)) return;
   a.sel = t; sfx('grab'); ammoUi();
 }
 function ammoUi() {
@@ -668,7 +674,7 @@ function handleEvents() {
       sfx('whoosh', { ...p, power: 0.7 }); sfx('creak', { ...p, power: 0.4 });
       { const L = sim.lever[ev.side]; if (L) { fx('dust', L.px, 0.2, 6); shake = Math.max(shake, 0.18); for (let i = 0; i < 5; i++) part('wood', L.px, L.py, rnd(3, -3), rnd(5, 2), { decay: 1.6, size: 0.05 }); } }
       if (G.mode === 'attract' || ev.side === ME || (!hold() && !(shot && shot.from === ME && !shot.gone && now - shotT < 1))) { shot = ev.obj; shotT = now; } // the player's own shot keeps the camera
-      if (ev.side === ME && phase === 'play' && now - (stats.lastShot || -9) > 1) { stats.shots++; stats.lastShot = now; }
+      if (ev.side === ME && phase === 'play' && now - (stats.lastShot || -9) > 1) { stats.shots++; stats.lastShot = now; if (G.mode === 'versus') turnT = Math.min(turnT, 4.5); } // in hot-seat a shot ends the turn once it has landed
       if (ev.obj.byAmmo === 'triple') ev.obj.splitAt = sim.time + 0.3; // split once it is clear of the arm
       if (ev.side === ME && ev.obj.byAmmo && ammo[ME] && ammo[ME].n[ev.obj.byAmmo] > 0) { const a = ammo[ME]; if (--a.n[ev.obj.byAmmo] <= 0) a.sel = 'stone'; ammoUi(); }
     } else if (ev.type === 'smash') {
@@ -1210,7 +1216,7 @@ function update(dt) {
   else if ((phase === 'ending' || (G.mode === 'attract' && winner)) && k && !k.gone) { tgt.x = k.x; tgt.y = k.y + 1.5; tgt.z = fitZ() * 2.6; }
   else if (shot && mouse.mode !== 'obj') {
     if (shot.flying && !shot.gone) { shotT = now; shotAt = { x: shot.x + shot.vx * 0.3, y: shot.y, far: Math.abs(shot.x) < gap / 2 + 3 || Math.sign(shot.x) !== shot.from } ; }
-    if (now - shotT > 1.9 || !shotAt) shot = null;
+    if (now - shotT > 1.5 || !shotAt) shot = null;
     else if (shotAt.far && shotAt.y < 16 && view.z < fitZ() * 1.2) { const tk = shot && sim.kings[-shot.from], on = tk && !tk.gone && Math.sign(shotAt.x) === Math.sign(tk.x) && Math.abs(shotAt.x) > gap / 2; tgt.z = fitZ() * (on ? 2 : 1.6); tgt.x = on ? clamp((shotAt.x + tk.x * 2) / 3, -gap / 2 - 14, gap / 2 + 14) : clamp(shotAt.x, -gap / 2 - 13, gap / 2 + 13); tgt.y = (0.24 * H) / tgt.z + Math.max(0, shotAt.y - 10) * 0.5; }
   }
   const e = 1 - Math.exp(-dt * (shot ? 3.5 : 6));
