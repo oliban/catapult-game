@@ -7,7 +7,7 @@ import { THEMES } from '../render/themes.js';
 import { drawPiece, drawKing, drawShot, drawCatapult, TEAM } from '../render/sprites.js';
 import { clamp, rnd, TAU, makeCanvas, drawBlob } from '../render/util.js';
 import { GRAVITY, DT, GORGE_DEPTH, AMMO } from '../sim/defs.js';
-import { sfx } from '../audio.js';
+import { sfx } from '../audio/index.js';
 import { PLAYER, FOE, RELOAD } from './match.js';
 
 export class View {

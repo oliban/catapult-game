@@ -9,7 +9,7 @@ import { THEMES } from './render/themes.js';
 import { TEAM } from './render/sprites.js';
 import { clamp } from './render/util.js';
 import { ammoIcon } from './ui/icons.js';
-import { sfx, unlockAudio, startMusic, toggleMute, isMuted } from './audio.js';
+import { sfx, unlockAudio, startMusic, setAmbience, toggleMute, isMuted } from './audio/index.js';
 
 const canvas = document.getElementById('game');
 const hud = document.getElementById('hud');
@@ -53,6 +53,7 @@ function newMatch(cfg, theme, opts) {
   match = new Match(cfg);
   view.levelIndex = null;
   view.attach(match, theme, opts);
+  setAmbience(theme);
   paused = false;
   ended = false;
   cancelAim();
