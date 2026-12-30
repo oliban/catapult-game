@@ -12,7 +12,7 @@ import { PLAYER, FOE, RELOAD } from './match.js';
 import { Tape } from './replay.js';
 import { Town } from '../render/props.js';
 import { drawTrebuchet } from '../render/trebuchet.js';
-import { progressFor, powerFor, elevationAt } from './treb.js';
+import { powerFor, RELEASE } from './treb.js';
 
 export class View {
   constructor(canvas) {
@@ -125,7 +125,7 @@ export class View {
           this.swing[e.side] = 1; this.wobble[e.side] = 1;
           if (!this.loosed[e.side]?.fresh) {
             const plan = m.realtime ? m.sides[e.side].plan : m.plan;
-            this.loosed[e.side] = plan ? { s: progressFor(plan.elevation), load: powerFor(plan.speed) } : { s: 0.78, load: 0.7 };
+            this.loosed[e.side] = { s: RELEASE, load: plan ? powerFor(plan.speed) : 0.7 };
           }
           this.loosed[e.side].fresh = false; this.combo = 0; this.hold = null; if (!m.realtime) this.manual = 0;
           this.paths[e.side] = [];
@@ -467,7 +467,7 @@ export class View {
     } else if (plan) {
       const k = m.realtime ? (1.3 - side.windup) / 1.3 : clamp((m.timer - 0.5) / 1.3, 0, 1);
       load = 0.12 + (powerFor(plan.speed) - 0.12) * Math.min(1, k * 2);
-      swing = Math.max(0, k * 2 - 1) * progressFor(plan.elevation);
+      swing = Math.max(0, k * 2 - 1) * RELEASE; // its stone leaves from one fixed spot, so stop the arm there
     } else if (this.swing[s] > 0 && this.loosed[s]) {
       // follow through, then winch back down
       const l = this.loosed[s], w = this.swing[s];

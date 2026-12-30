@@ -10,6 +10,9 @@ export function initPhysics() { return (ready ||= RAPIER.init()); }
 
 const BURN_DPS = 0.22; // share of a piece's toughness that fire eats per second
 const SPREAD_EVERY = 1.1;
+// collision bits: each side's castle has its own, so a fresh throw can be let past the thrower's walls
+const SIDE_BIT = { '-1': 2, 1: 4 };
+const GHOST = 0.5; // seconds a trebuchet stone takes to clear its own town
 const FUSE = 0.6; // seconds a powder keg lasts once the flames reach it
 
 export class World {
@@ -98,8 +101,9 @@ export class World {
         .setAngularDamping(obj.type === 'shot' ? 0.6 : 0.1));
     const col = this.rw.createCollider(desc.setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
       .setContactForceEventThreshold(1500), body);
+    if (obj.type !== 'shot' && SIDE_BIT[Math.sign(x)]) col.setCollisionGroups((SIDE_BIT[Math.sign(x)] << 16) | 0xffff);
     Object.assign(obj, {
-      id: this.nextId++, body, handle: col.handle, x, y, angle, pvx: 0, pvy: 0, pw: 0, dmg: 0, born: this.time,
+      collider: col, id: this.nextId++, body, handle: col.handle, x, y, angle, pvx: 0, pvy: 0, pw: 0, dmg: 0, born: this.time,
       seed: this.rand() * 1000, mass: body.mass(), gone: false, burn: 0, home: Math.sign(x),
     });
     this.byCollider.set(col.handle, obj);
@@ -133,6 +137,11 @@ export class World {
     for (const k of Object.values(this.kings).flat()) { k.taken = 0; k.saved = false; }
     const p = from || this.launchPoint(side);
     const s = this.addShot(kind, side, p.x, p.y, vx, vy);
+    // a sling releases from over the thrower's own castle, which must not catch the stone on its way out
+    if (this.releaseAt && vx * side < 0) {
+      s.ghost = true;
+      s.collider.setCollisionGroups((1 << 16) | (0xffff & ~SIDE_BIT[side]));
+    }
     this.events.push({ type: 'launch', x: p.x, y: p.y, side, kind });
     return s;
   }
@@ -280,6 +289,7 @@ export class World {
     this._applyDrag();
     this.objects = this.objects.filter((o) => !o.gone);
     for (const o of this.objects) {
+      if (o.ghost && this.time - o.born > GHOST) { o.ghost = false; o.collider.setCollisionGroups((1 << 16) | 0xffff); }
       const v = o.body.linvel();
       o.pvx = v.x; o.pvy = v.y; o.pw = o.body.angvel();
       if (o.type === 'shot' && !o.hit && this.wind) o.body.setLinvel({ x: v.x + this.wind * DT, y: v.y }, true);

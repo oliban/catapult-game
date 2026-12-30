@@ -5,7 +5,9 @@ import { MIN_SPEED, MAX_SPEED, CATAPULT_D } from '../sim/defs.js';
 export const LOAD_TIME = 1.7; // seconds of holding to fill the counterweight
 export const SWING_TIME = 1.55; // seconds from letting go to the arm standing upright
 export const SIZE = 1.45; // how much bigger than life the machine is drawn and measured
-export const LATEST = 1.15; // past this the sling empties itself into the ground
+export const LATEST = 1.15;
+const DUD = 1.1;
+export const RELEASE = 0.75; // the point in the swing the computer's throws leave from // past this the sling empties itself into the ground
 export const PIVOT_H = 2.6, LONG = 2.6, SHORT = 1.0, SLING = 1.45;
 export const PIVOT_AHEAD = 1.4; // the axle stands this far nearer the gorge than the catapult spot
 
@@ -48,12 +50,16 @@ export function pose(s) {
 // The throw you would get by loosing now: velocity and the point the stone leaves from.
 // where a well-timed throw leaves from, relative to the catapult spot: the computer aims from here
 export function releasePoint() {
-  const { stone } = pose(progressFor(0.75));
+  const { stone } = pose(RELEASE);
   return { ahead: PIVOT_AHEAD + stone.x * SIZE, up: stone.y * SIZE };
 }
 
 export function throwAt(world, side, s, power) {
-  const dir = -side, e = elevationAt(s), v = speedFor(power), { stone } = pose(s);
+  const dir = -side, { stone } = pose(s);
   const from = { x: world.at(side, CATAPULT_D) + dir * (PIVOT_AHEAD + stone.x * SIZE), y: world.ground(side) + stone.y * SIZE };
+  // never loosed: the sling just dumps the stone on your own doorstep
+  const late = s >= DUD;
+  const e = late ? -1.4 : elevationAt(s), v = late ? 14 : speedFor(power);
+  if (late) from.x = side * Math.max(Math.abs(from.x), world.gap / 2 + 1.6);
   return { vx: dir * v * Math.cos(e), vy: v * Math.sin(e), from, deg: (e * 180) / Math.PI, power };
 }

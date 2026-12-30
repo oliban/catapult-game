@@ -105,7 +105,7 @@ function mainMenu() {
     button('Duel the computer', () => duelSetup(false), 'big'),
     button('Two players', () => duelSetup(true), 'big'),
     button('Workshop', workshop, 'big ghost'),
-    el('div', { class: 'row' }, button(machine() === 'treb' ? 'Machine: Trebuchet' : 'Machine: Slingshot', () => { localStorage.setItem('kingfall.throw', machine() === 'treb' ? 'sling' : 'treb'); mainMenu(); }, 'small ghost'),
+    el('div', { class: 'row' }, button(machine() === 'treb' ? 'Machine: Trebuchet' : 'Machine: Slingshot', () => { localStorage.setItem('kingfall.throw', machine() === 'treb' ? 'sling' : 'treb'); demo(); mainMenu(); }, 'small ghost'),
       button('How to play', howTo, 'small ghost'), musicButton(), muteButton()),
   );
 }
@@ -129,7 +129,7 @@ function howTo() {
       <h3>Strike</h3>While a shot is flying, click (or press Space) to use its trick.
       ${['stone', 'cluster', 'fire', 'bomb', 'iron', 'cow'].map((k) => `<div class="ammo-line"><img src="${ammoIcon(k)}" alt=""> <b>${AMMO[k].name}</b> ${AMMO[k].hint.replace('Click in flight: ', '— ')}</div>`).join('')}
       <h3>Win</h3>Bring down the enemy king: hit him, drop his castle on him, set him alight, or knock him into the gorge.
-      <h3>Camera</h3>Scroll to zoom, right-drag to look around. 1-5 picks ammunition, R restarts, Esc pauses, M mutes everything, N turns just the music off.` }),
+      <h3>Camera</h3>Scroll to zoom, right-drag to look around. 1-6 picks ammunition, R restarts, Esc pauses, M mutes everything, N turns just the music off.` }),
     button('Back', mainMenu, 'ghost'),
   );
 }
@@ -181,7 +181,7 @@ const THEME_ORDER = ['dawn', 'noon', 'sunset', 'dusk', 'night', 'snow', 'storm']
 let run = null;
 const best = () => +(localStorage.getItem('kingfall.best') || 0);
 function startConquest(seed = 1 + ((Math.random() * 1e6) | 0)) {
-  run = { seed, round: 0, score: 0, ammo: { stone: 7, cluster: 1, fire: 1, bomb: 1, iron: 1 } };
+  run = { seed, round: 0, score: 0, ammo: { stone: 7, cluster: 1, fire: 1, bomb: 1, iron: 1, cow: 1 } };
   siege();
 }
 function siege() {
@@ -272,15 +272,15 @@ function workshop() {
 
 // ---------- working the trebuchet ----------
 let hands = null; // { phase: 'load' | 'swing', held, s, load }
-function takeHold() {
+function takeHold(by) {
   if (hands?.phase === 'swing') return loose();
   if (hands || !humanTurn() || (match.realtime && !match.ready(PLAYER))) return;
-  hands = view.machine = { side: match.turn, phase: 'load', held: 0, load: loadAfter(0), s: 0 };
+  hands = view.machine = { by, side: match.turn, phase: 'load', held: 0, load: loadAfter(0), s: 0 };
   view.manual = 0;
   sfx.click();
 }
-function letGo() {
-  if (hands?.phase !== 'load') return;
+function letGo(by) {
+  if (hands?.phase !== 'load' || hands.by !== by || paused) return;
   hands.phase = 'swing';
   sfx.launch();
 }
@@ -456,6 +456,7 @@ function pickAmmo(k) {
 
 function pauseMenu() {
   if (mode === 'menu' || build || ended) return;
+  dropHands();
   paused = true;
   page('shade', el('h2', {}, 'Paused'),
     button('Resume', resume, 'big'),
@@ -540,7 +541,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (match.phase === 'flight') { if (!match.sides[match.turn].gunner) match.ability(); return; }
   // real time: a press is the trick if you have a shot up and are still reloading
   if (match.realtime && !match.ready(PLAYER)) { match.ability(); return; }
-  if (view.trebuchet) { takeHold(); return; }
+  if (view.trebuchet) { if (e.button === 0) takeHold('pointer'); return; }
   if (humanTurn()) { drag = { x: e.clientX, y: e.clientY }; keyAim = null; view.manual = 0; }
 });
 canvas.addEventListener('pointermove', (e) => {
@@ -571,7 +572,7 @@ const up = (e) => {
   finger = null;
   pan = null;
   if (build?.moving) { build.moving = false; match.world.release(); }
-  letGo();
+  if (e.button === 0) letGo('pointer');
   if (drag) {
     drag = null;
     if (view.aim && humanTurn()) shoot();
@@ -616,7 +617,7 @@ addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (match.phase === 'flight' && !match.sides[match.turn].gunner) match.ability();
     else if (!hands && match.realtime && !match.ready(PLAYER)) match.ability();
-    else takeHold();
+    else takeHold('key');
     return;
   }
   if ((k === 'r' || k === 'R') && mode !== 'conquest') setup(); // too easy to throw away a long march by accident
@@ -641,7 +642,8 @@ addEventListener('keydown', (e) => {
   }
 });
 
-addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') letGo(); });
+addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') letGo('key'); });
+addEventListener('blur', () => dropHands());
 
 // ---------- loop ----------
 let last = performance.now(), acc = 0, lastTurn = 0, endDelay = 0;
