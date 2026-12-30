@@ -51,6 +51,8 @@ export class View {
     this.wobble = { '-1': 0, 1: 0 };
     this.paths = { '-1': [], 1: [] };
     this.combo = 0;
+    this.booms = 0;
+    this.praise = null;
     this.aim = null;
     this.lastPull = { '-1': null, 1: null };
     this.ghost = null;
@@ -118,6 +120,7 @@ export class View {
         case 'launch':
           this.swing[e.side] = 1; this.wobble[e.side] = 1; this.combo = 0; this.hold = null; if (!m.realtime) this.manual = 0;
           this.paths[e.side] = [];
+          this.booms = 0;
           fx.dust(e.x, w.ground(e.side) + 0.3, 8, 0.8);
           fx.shake = Math.max(fx.shake, 0.18);
           this.play('launch');
@@ -128,6 +131,7 @@ export class View {
           fx.shake = Math.max(fx.shake, Math.min(e.power, 60) * 0.006);
           break;
         case 'firsthit':
+          if (!this.quiet && Object.values(w.kings).flat().some((k) => !k.gone && Math.hypot(k.x - e.x, k.y - e.y) < 1.3)) this.shout('BULLSEYE!', '#8dffb0', 2);
           this.scar(e.x, e.y, e.kind === 'ember' ? 0.4 : 0.9, e.kind === 'ember' || e.kind === 'fire');
           if (e.kind === 'stone' || e.kind === 'iron') { fx.dust(e.x, e.y, 10, 0.9); fx.shake = Math.max(fx.shake, 0.35); }
           break;
@@ -136,7 +140,7 @@ export class View {
           this.play(e.mat === 'powder' ? 'wood' : e.mat);
           fx.shake = Math.max(fx.shake, 0.16);
           if (Math.sign(e.x) === FOE && !this.quiet) fx.tally(e.x, e.y, e.score);
-          if (++this.combo === 7 && !this.quiet) fx.text(e.x, e.y + 3.5, 'DEVASTATION!', '#ffb347', 1.7);
+          if (++this.combo === 7 && !this.quiet) this.shout('DEVASTATION!', '#ffb347', 1);
           break;
         case 'explosion':
         case 'firebomb':
@@ -144,6 +148,7 @@ export class View {
           this.scar(e.x, e.y, e.r * 0.55, true);
           this.waves.push({ x: e.x, y: e.y, r: 0, a: clamp(e.r / 5, 0.25, 1) });
           if (e.r > 2) this.play('explosion', e.r); else this.play('crackle');
+          if (e.type === 'explosion' && e.r > 2 && ++this.booms === 3 && !this.quiet) this.shout('CHAIN REACTION!', '#ff9a4a', 3);
           break;
         case 'ignite': this.play('ignite'); break;
         case 'splash': fx.splash(e.x, e.y); this.play('splash'); break;
@@ -166,6 +171,7 @@ export class View {
         case 'kingdown': {
           fx.crown(e.x, e.y);
           this.play('kingdown');
+          if (!this.quiet && m.sides[-e.side].shots === 1) this.shout('ONE SHOT, ONE CROWN!', '#ffd23f', 4);
           if (e.side === FOE || m.sides[FOE].gunner == null) fx.confetti(e.x, e.y);
           this.hold = { x: e.x, y: Math.max(e.y, w.ground(e.side) + 2), t: 1.9 };
           this.manual = 0;
@@ -177,6 +183,26 @@ export class View {
       }
     }
     w.events.length = 0;
+  }
+
+  // one line of praise at a time; a better feat replaces a lesser one
+  shout(text, color, rank) {
+    if (this.praise && this.praise.t > 0.4 && this.praise.rank > rank) return;
+    this.praise = { text, color, rank, t: 1.9 };
+  }
+
+  drawPraise(dt) {
+    const p = this.praise;
+    if (!p || p.t <= 0 || this.playback) return;
+    p.t -= dt;
+    const { ctx, cam } = this, age = 1.9 - p.t;
+    const size = clamp(cam.W * 0.032, 20, 46) * (1 + Math.max(0, 0.18 - age) * 3);
+    ctx.globalAlpha = clamp(p.t * 3, 0, 1);
+    ctx.font = `900 ${size}px Cinzel, Georgia, serif`; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = size * 0.18; ctx.strokeStyle = 'rgba(30,15,10,.85)';
+    ctx.strokeText(p.text, cam.W / 2, cam.H * 0.34);
+    ctx.fillStyle = p.color; ctx.fillText(p.text, cam.W / 2, cam.H * 0.34);
+    ctx.globalAlpha = 1;
   }
 
   // leave a mark if this happened at ground level
@@ -220,6 +246,7 @@ export class View {
         this.play('explosion', e.r);
       }
       if (e.type === 'splash') this.fx.splash(e.x, e.y);
+      if (e.type === 'kingdown') { this.fx.crown(e.x, e.y); this.fx.confetti(e.x, e.y); this.play('kingdown'); }
       if (e.type === 'ability') this.fx.rings.push({ x: e.x, y: e.y, r: 0.2, max: 2.6, life: 1 });
     }
     for (const [o, x, y] of p.frame.objects) if (o.type === 'shot') this.fx.track({ ...o, x, y });
@@ -373,6 +400,7 @@ export class View {
     this.scenery.drawWeather(ctx, gctx, theme, W, H, dt * this.timeScale(), now, w.wind);
     this.drawKingBars();
     fx.drawTexts(ctx, cam);
+    this.drawPraise(dt);
     this.drawShotPointer();
     // letterbox for the fall of a king
     this.bars = (this.bars || 0) + ((this.slow > 0 || this.hold || this.playback ? 1 : 0) - (this.bars || 0)) * Math.min(1, dt * 7);

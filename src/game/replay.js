@@ -2,7 +2,7 @@
 const KEEP = 8; // seconds of tape
 const BEFORE = 1.5, AFTER = 1.1; // shown around the moment the king fell
 const SPEED = 0.42;
-const FX = ['break', 'explosion', 'firebomb', 'splash', 'ability', 'balloon'];
+const FX = ['break', 'explosion', 'firebomb', 'splash', 'ability', 'balloon', 'kingdown'];
 
 export class Tape {
   constructor() { this.frames = []; this.killAt = null; this.spot = null; this.t = 0; }
