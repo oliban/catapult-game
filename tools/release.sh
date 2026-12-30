@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")/.."
 REL="${CATAPULT_RELEASES:-$HOME/orca/workspaces/catapult-game/pteropod-releases}"
 mkdir -p "$REL"
-N=$(( $(ls "$REL" | grep -c '^v[0-9]*$') + 1 ))
+N=$(( $(ls "$REL" | grep -c '^v[0-9]*$' || true) + 1 ))
 SHA=$(git rev-parse --short HEAD)
 mkdir "$REL/v$N"
 git archive HEAD | tar -x -C "$REL/v$N"
